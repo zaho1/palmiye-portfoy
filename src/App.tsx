@@ -52,6 +52,7 @@ import Sidebar, { type SyncState } from './components/Sidebar';
 import Notifications from './components/Notifications';
 import Toast, { type ToastState } from './components/Toast';
 import Onboarding from './components/Onboarding';
+import WhatsNew from './components/WhatsNew';
 import OfflineBanner from './components/OfflineBanner';
 import MobileApp from './components/mobile/MobileApp';
 
@@ -546,6 +547,7 @@ export default function App() {
         />
         {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
         <Onboarding />
+        <WhatsNew />
       </>
     );
   }
@@ -788,6 +790,7 @@ export default function App() {
 
       {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
         <Onboarding />
+        <WhatsNew />
     </div>
   );
 }
