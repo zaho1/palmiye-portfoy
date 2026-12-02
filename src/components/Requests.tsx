@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CustomerRequest, Property } from '../types';
 import { REGIONS, formatPrice, parseSize, relativeDay, type NewRequest } from '../lib/sheets';
 import { matchesFor } from '../lib/match';
+import { parseQuickRequest, quickSummary } from '../lib/quickRequest';
 import { Thumb } from './ui';
 import { btnPrimary, btnSecondary } from './Dialog';
 
@@ -21,6 +22,27 @@ export default function Requests({ requests, properties, defaultAgentName, ready
   const empty: NewRequest = { agentName: defaultAgentName, deal: 'Satılık', kind: '', region: '', rooms: '', maxPrice: '', minSize: '', note: '' };
   const [form, setForm] = useState<NewRequest>(empty);
   const [showClosed, setShowClosed] = useState(false);
+  const [quick, setQuick] = useState('');
+  // Hızlı yaz: metindeki ölçütler forma işlenir, metnin kendisi not olur (telefon numaraları çıkarılır)
+  const applyQuick = (text: string) => {
+    setQuick(text);
+    const q = parseQuickRequest(text);
+    setForm((f) => {
+      const land = ['Arsa', 'Tarla / Bahçe'].includes(q.kind ?? f.kind);
+      return {
+        ...f,
+        customer: q.customer ?? f.customer,
+        deal: q.deal ?? f.deal,
+        kind: q.kind ?? f.kind,
+        region: q.region ?? f.region,
+        rooms: land ? '' : q.rooms ?? f.rooms,
+        maxPrice: q.maxPrice ?? f.maxPrice,
+        minSize: q.minSize ?? f.minSize,
+        note: q.note,
+      };
+    });
+  };
+  const understood = quick.trim() ? quickSummary(parseQuickRequest(quick)) : [];
   const set = (k: keyof NewRequest) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
 
   const open = useMemo(
@@ -71,9 +93,24 @@ export default function Requests({ requests, properties, defaultAgentName, ready
             e.preventDefault();
             onCreate(form);
             setForm(empty);
+            setQuick('');
           }}
         >
           <h2 className="text-base font-semibold">Yeni talep</h2>
+          <div>
+            <label htmlFor="r-quick" className="block text-sm font-medium mb-2">Hızlı yaz</label>
+            <textarea
+              id="r-quick"
+              rows={3}
+              placeholder="Örn. Ahmet Bey, Çiftlikköy'de 3+1 satılık daire, 5 milyona kadar, en az 120 m²"
+              value={quick}
+              onChange={(e) => applyQuick(e.target.value)}
+              className="field py-2 leading-6 h-auto"
+            />
+            <p className="text-xs text-faint mt-1" aria-live="polite">
+              {understood.length ? <>Anladığım: <span className="text-ink">{understood.join(' · ')}</span></> : 'Müşterinin mesajını yapıştırın; aşağıdaki alanlar kendiliğinden dolar.'}
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Select id="r-deal" label="Tür" value={form.deal} onChange={set('deal')} options={['Satılık', 'Kiralık']} />
             <Select id="r-kind" label="Cins" value={form.kind} onChange={set('kind')} options={KINDS} any="Fark etmez" />
@@ -92,6 +129,10 @@ export default function Requests({ requests, properties, defaultAgentName, ready
             <label htmlFor="r-note" className="block text-sm font-medium mb-2">Not</label>
             <input id="r-note" placeholder="Örn. Okula yakın, bahçeli olsun" value={form.note} onChange={set('note')} className="field" />
             <p className="text-xs text-faint mt-1">Müşterinin telefonunu buraya yazmayın; talebi siz takip edersiniz.</p>
+          </div>
+          <div>
+            <label htmlFor="r-customer" className="block text-sm font-medium mb-2">Müşteri (ad veya takma ad)</label>
+            <input id="r-customer" value={form.customer ?? ''} onChange={set('customer')} className="field" />
           </div>
           <div>
             <label htmlFor="r-agent" className="block text-sm font-medium mb-2">Talebi alan danışman</label>

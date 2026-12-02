@@ -3,7 +3,6 @@ import { Eye, EyeOff, Heart, Map as MapIcon, MessageCircle, Phone, RefreshCw, Se
 import type { CustomerRequest, ListingStatus, Property } from '../../types';
 import {
   REGIONS,
-  customerShareText,
   daysSince,
   formatPrice,
   isIncomplete,
@@ -24,6 +23,7 @@ import { Thumb, StatusPill } from '../ui';
 import type { ListPreset, Quick } from '../ListingList';
 import { Chip, Segmented, Sheet, MField, btnBig, btnBigSecondary } from './controls';
 import { InstallBanner } from './InstallApp';
+import ShareListings from '../ShareListings';
 import { BookmarkIcon, CheckIcon, ChevronLeftIcon, NavigationIcon } from './icons';
 
 type Scope = 'all' | 'mine' | 'favorites' | 'agent';
@@ -108,6 +108,7 @@ export default function MobileListings({ properties, requests, scope, preset, us
   const [saveName, setSaveName] = useState('');
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [sharingPicked, setSharingPicked] = useState(false);
 
   // "Bana en yakın" seçilince konum bir kez alınır; alınamazsa sıralama eski haline döner
   useEffect(() => {
@@ -267,26 +268,8 @@ export default function MobileListings({ properties, requests, scope, preset, us
     setSelecting(false);
     setPicked([]);
   };
-  const shareSelection = async () => {
-    const text = [
-      'Palmiye Yatırım · Size uygun ilanlar',
-      ...pickedProps.map((p, i) => `${i + 1}) ${customerShareText(p, '').trim()}`),
-      settings.shareSignature,
-    ]
-      .filter(Boolean)
-      .join('\n\n— — —\n\n');
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ text });
-        stopSelecting();
-      } catch {
-        /* kullanıcı paylaşım menüsünü kapattı */
-      }
-    } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-      stopSelecting();
-    }
-  };
+  // Seçilen ilanlar: her ilanın kapak fotoğrafı + tek metin
+  const shareSelection = () => setSharingPicked(true);
 
   const title = scope === 'mine' ? 'Benim ilanlarım' : scope === 'favorites' ? 'Favorilerim' : scope === 'agent' ? agentName : 'İlanlar';
   const pending = loading && !properties.length;
@@ -434,6 +417,10 @@ export default function MobileListings({ properties, requests, scope, preset, us
         </div>
       )}
 
+      {sharingPicked && pickedProps.length > 0 && (
+        <ShareListings items={pickedProps} signature={settings.shareSignature} onClose={() => setSharingPicked(false)} onShared={stopSelecting} />
+      )}
+
       {sheet && (
         <Sheet
           title="Filtre"
@@ -534,19 +521,9 @@ function Card({ p, matched, distance, presentMode, staleDays, signature }: { p: 
   const meta = [p.category, p.rooms, size ? `${size.toLocaleString('tr-TR')} m²` : ''].filter(Boolean).join(' · ');
   const photos = p.images?.length ?? 0;
 
-  // Telefonun paylaşım menüsü açılır (WhatsApp dahil); desteklenmiyorsa WhatsApp kişi seçimi
-  const share = async () => {
-    const text = customerShareText(p, signature);
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ text });
-      } catch {
-        /* kullanıcı paylaşım menüsünü kapattı */
-      }
-    } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-    }
-  };
+  // Fotoğraflar hazırlanır, metinle birlikte telefonun paylaşım menüsüne (WhatsApp) gider
+  const [sharing, setSharing] = useState(false);
+  const share = () => setSharing(true);
 
   const act = 'h-11 rounded-xl flex items-center justify-center gap-2 text-[15px] font-medium active:opacity-70';
 
@@ -618,6 +595,7 @@ function Card({ p, matched, distance, presentMode, staleDays, signature }: { p: 
           </div>
         </div>
       </div>
+      {sharing && <ShareListings items={[p]} signature={signature} onClose={() => setSharing(false)} />}
     </article>
   );
 }
