@@ -1,6 +1,6 @@
 import { canManageListing } from '../lib/admin';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calculator, Check, Pencil, ChevronLeft, ChevronRight, ExternalLink, FileText, Lock, MapPin, MessageCircle, Phone, RotateCcw, Search, Share2, Trash2 } from 'lucide-react';
+import { CalendarPlus, Calculator, Check, Pencil, ChevronLeft, ChevronRight, ExternalLink, FileText, Lock, MapPin, MessageCircle, Phone, RotateCcw, Search, Share2, Trash2 } from 'lucide-react';
 import type { ActivityEntry, CustomerRequest, ListingStatus, OwnerInfo, ParcelFields, Property } from '../types';
 import ParcelCard from './ParcelCard';
 import {
@@ -27,6 +27,7 @@ import { StatusPill, Thumb } from './ui';
 import Dialog, { btnDanger, btnPrimary, btnSecondary } from './Dialog';
 import MapView from './MapView';
 import ShareListings from './ShareListings';
+import { daysUntil, defaultVisit, downloadIcs, googleCalendarUrl, type Visit } from '../lib/visit';
 import { FavoriteButton } from './ListingList';
 
 export interface DetailActions {
@@ -53,7 +54,7 @@ interface Props {
   currentUser: string;
 }
 
-type Pending = null | 'share' | 'sold' | 'delete' | 'price' | 'owner';
+type Pending = null | 'share' | 'sold' | 'delete' | 'price' | 'owner' | 'visit';
 
 const SALE_SOURCES = ['Sahibinden', 'Instagram', 'Tabela / ofis', 'Tavsiye', 'Portföy paylaşımı', 'Uygulamadaki talep', 'Diğer'];
 const APP_SOURCE = 'Uygulamadaki talep';
@@ -76,6 +77,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
   const { settings } = useSettings();
   const canManage = canManageListing(p.agentName, userName, currentUser, p.addedBy);
   const closeDialog = useCallback(() => setPending(null), []);
+  const [visit, setVisit] = useState<Visit>(defaultVisit);
 
   const prev = useCallback(() => setIndex((i) => (i === 0 ? images.length - 1 : i - 1)), [images.length]);
   const next = useCallback(() => setIndex((i) => (i === images.length - 1 ? 0 : i + 1)), [images.length]);
@@ -166,6 +168,11 @@ export default function ListingDetail({ property: p, properties, presentMode, re
           <button onClick={() => setPending('share')} className={btnSecondary}>
             <Share2 className="w-4 h-4" /> Müşteriye gönder
           </button>
+          {!presentMode && (
+            <button onClick={() => setPending('visit')} className={btnSecondary}>
+              <CalendarPlus className="w-4 h-4" /> Gösterim planla
+            </button>
+          )}
           <a href={`#/brosur/${encodeURIComponent(p.id)}`} className={btnSecondary}>
             <FileText className="w-4 h-4" /> Broşür
           </a>
@@ -489,7 +496,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
                   <Row label="Mal sahibi" value={owner.name || '—'} />
                   <Row label="Telefon" value={owner.phone ? <a href={`tel:${owner.phone.replace(/[^0-9+]/g, '')}`} className="underline underline-offset-2">{formatPhone(owner.phone)}</a> : '—'} />
                   <Row label="Yetki belgesi" value={owner.authorization || '—'} />
-                  <Row label="Yetki bitişi" value={owner.authorizationEnd || '—'} />
+                  <Row label="Yetki bitişi" value={owner.authorizationEnd ? <AuthEnd value={owner.authorizationEnd} /> : '—'} />
                   <Row label="Komisyon" value={owner.commission || '—'} />
                   <Row label="Anahtar" value={owner.keyLocation || '—'} />
                   {owner.note && <p className="mt-2 text-muted">{owner.note}</p>}
@@ -512,6 +519,39 @@ export default function ListingDetail({ property: p, properties, presentMode, re
           </div>
         </aside>
       </div>
+
+      {pending === 'visit' && (
+        <Dialog
+          title="Gösterim planla"
+          onClose={closeDialog}
+          actions={
+            <>
+              <button onClick={() => downloadIcs(p, visit)} className={btnSecondary}>
+                <CalendarPlus className="w-4 h-4" /> Telefon takvimine ekle
+              </button>
+              <a href={googleCalendarUrl(p, visit)} target="_blank" rel="noreferrer" onClick={closeDialog} className={btnPrimary}>
+                <CalendarPlus className="w-4 h-4" /> Google Takvim'e ekle
+              </a>
+            </>
+          }
+        >
+          <div className="grid grid-cols-2 gap-3 text-ink">
+            <div>
+              <label htmlFor="v-date" className="block text-sm font-medium mb-2">Tarih</label>
+              <input id="v-date" type="date" value={visit.date} onChange={(e) => setVisit({ ...visit, date: e.target.value })} className="field" />
+            </div>
+            <div>
+              <label htmlFor="v-time" className="block text-sm font-medium mb-2">Saat</label>
+              <input id="v-time" type="time" step={900} value={visit.time} onChange={(e) => setVisit({ ...visit, time: e.target.value })} className="field" />
+            </div>
+            <div className="col-span-2">
+              <label htmlFor="v-cust" className="block text-sm font-medium mb-2">Müşteri (isteğe bağlı)</label>
+              <input id="v-cust" value={visit.customer} placeholder="Örn. Ahmet Bey" onChange={(e) => setVisit({ ...visit, customer: e.target.value })} className="field" />
+            </div>
+          </div>
+          <p className="mt-3">Takvime ilan no, adres/konum ve ilanın linki eklenir; 1 saat önce hatırlatır. Mal sahibi bilgisi takvime yazılmaz.</p>
+        </Dialog>
+      )}
 
       {pending === 'share' && <ShareListings items={[p]} signature={settings.shareSignature} onClose={closeDialog} />}
 
@@ -687,6 +727,19 @@ function Fact({ label, value, warn = false }: { label: string; value: string; wa
       <p className="text-sm text-muted">{label}</p>
       <p className={`text-xl font-semibold mt-1 num ${warn ? 'text-warning' : ''}`}>{value}</p>
     </div>
+  );
+}
+
+// Yetki bitiş tarihi: kalan gün; 15 gün ve altı uyarı renginde
+function AuthEnd({ value }: { value: string }) {
+  const d = daysUntil(value);
+  const shown = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('.') : value;
+  if (d === null) return <>{value}</>;
+  const note = d < 0 ? 'bitti' : d === 0 ? 'bugün bitiyor' : `${d} gün kaldı`;
+  return (
+    <span className={d <= 15 ? 'text-warning font-medium' : ''}>
+      {shown} · {note}
+    </span>
   );
 }
 
