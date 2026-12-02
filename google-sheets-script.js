@@ -993,7 +993,7 @@ function morningDigest() {
 // Konumu olan ve "Çevre" sütunu boş ilanlar için en yakın deniz/okul/market/eczane/hastane mesafesi
 // (kuş uçuşu) Vercel'deki /api/cevre'den (OpenStreetMap) alınır: "deniz:400|okul:650|...". Bulunamazsa "-".
 // Sırayla çağrılır (OpenStreetMap sunucusunu yormamak için); her ilan ~15 sn sürebilir.
-// Site senkronu her çalıştığında 1 ilan doldurur.
+// Site senkronu her çalıştığında en çok 2 ilan doldurur.
 function cevreDoldur_(limit, maxMs) {
   var started = Date.now();
   var sh = listingSheet_();
