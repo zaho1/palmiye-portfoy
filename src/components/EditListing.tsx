@@ -27,7 +27,7 @@ const digits = (s: string) => s.replace(/[^0-9]/g, '');
 
 // İlanı düzenle: başlık, bilgiler, açıklama, fotoğraflar. Fiyat ilan sayfasındaki "Değiştir" ile değişir (eski fiyat saklansın diye).
 export default function EditListing({ property: p, currentUser, userName, onSaved }: Props) {
-  const allowed = canManageListing(p.agentName, userName, currentUser);
+  const allowed = canManageListing(p.agentName, userName, currentUser, p.addedBy);
   const admin = isAdmin(currentUser);
   const directory = useDirectory();
   const deal0 = p.category.toLocaleLowerCase('tr').includes('kiralık') ? 'Kiralık' : 'Satılık';

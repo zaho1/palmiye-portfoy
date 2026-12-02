@@ -72,7 +72,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
   const [ownerDraft, setOwnerDraft] = useState<OwnerInfo>(EMPTY_OWNER);
   const [pick, setPick] = useState<{ lat: number; lng: number } | null>(null);
   const { settings } = useSettings();
-  const canManage = canManageListing(p.agentName, userName, currentUser);
+  const canManage = canManageListing(p.agentName, userName, currentUser, p.addedBy);
   const closeDialog = useCallback(() => setPending(null), []);
 
   const prev = useCallback(() => setIndex((i) => (i === 0 ? images.length - 1 : i - 1)), [images.length]);

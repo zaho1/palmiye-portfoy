@@ -1,7 +1,10 @@
 // ============================================================================
 //  SİTE SENKRONU  ·  palmiyeyatirim.com  →  "İlanlar" + "Danışmanlar"
 // ----------------------------------------------------------------------------
-//  Günde 2 kez (09:xx ve 18:xx) siteyi tarar ve Sheet'i günceller:
+//  10 dakikada bir siteye bakar (gece 23:00-07:00 arası saatte bir):
+//   • Her çalıştırmada kategori sayfalarını okur, siteye yeni girilen ilanı hemen ekler (hafif tarama)
+//   • Saatte bir tüm ilan sayfalarını okur: fiyat değişikliği, siteden kalkan ilan, yeni danışman (tam tarama)
+//  Tam taramada yaptıkları:
 //   • Sitede olup Sheet'te olmayan ilanları ekler (Aktif, yeni İlan No ile)
 //   • Sitede fiyatı değişen ilanın fiyatını günceller (eski fiyat "Eski Fiyat"a)
 //   • Siteden kalkan ilanı Pasif yapar (Durum hücresine not düşer);
@@ -16,7 +19,7 @@
 //
 //  KURULUM (bir kez): Apps Script'te bu dosyayı ekleyin, kaydedin,
 //  üstteki listeden "siteSenkronKur" seçip Çalıştır'a basın.
-//  Elle çalıştırma: siteSenkron  ·  Yazmadan deneme: siteSenkronDene  ·  Durdurma: siteSenkronDurdur
+//  Elle çalıştırma (tam tarama): siteSenkronTam  ·  Yazmadan deneme: siteSenkronDene  ·  Durdurma: siteSenkronDurdur
 //
 //  Bu dosya kendi başına çalışır (diğer dosyadaki fonksiyonlara ihtiyaç duymaz);
 //  bildirim fonksiyonları varsa onları kullanır, yoksa bildirimsiz devam eder.
@@ -24,7 +27,9 @@
 
 var SNK_ROOT = 'https://palmiyeyatirim.com';
 var SNK_TZ = 'Europe/Istanbul';
-var SNK_HOURS = [9, 18];
+var SNK_EVERY_MIN = 10;        // zamanlayıcı aralığı (dakika)
+var SNK_FULL_EVERY_MIN = 55;   // tam tarama en az bu kadar dakikada bir
+var SNK_NIGHT = [23, 7];       // bu saatler arasında yalnızca saatte bir (tam) tarama
 var SNK_WHO = 'site senkronu';
 var SNK_NOTE_OFF = 'Siteden kalktı, otomatik Pasif yapıldı';
 var SNK_NOTE_KEEP = 'Siteden kalktı ama danışman Aktif tuttu';
@@ -51,15 +56,30 @@ var SNK_MIN_RATIO = 0.8;
 
 // ---------- Dışarıdan çağrılanlar ----------
 
+// Zamanlayıcının çağırdığı: gerekiyorsa tam, değilse hafif tarama
 function siteSenkron() {
-  var r = snkRun_(false);
+  var props = PropertiesService.getScriptProperties();
+  var last = Number(props.getProperty('SNK_LAST_FULL_MS') || 0);
+  var mins = (Date.now() - last) / 60000;
+  var hour = Number(Utilities.formatDate(new Date(), SNK_TZ, 'H'));
+  var night = hour >= SNK_NIGHT[0] || hour < SNK_NIGHT[1];
+  if (mins >= SNK_FULL_EVERY_MIN) return siteSenkronTam();
+  if (night) return 'Gece: tam tarama saatini bekliyor.';
+  var r = snkRun_(false, 'light');
+  if (r.lines.length) r.lines.forEach(function (l) { Logger.log(l); });
+  return r.summary;
+}
+
+// Tam tarama (fiyatlar, siteden kalkanlar, danışmanlar dahil)
+function siteSenkronTam() {
+  var r = snkRun_(false, 'full');
   Logger.log(r.summary);
   r.lines.forEach(function (l) { Logger.log(l); });
   return r.summary;
 }
 
 function siteSenkronDene() {
-  var r = snkRun_(true);
+  var r = snkRun_(true, 'full');
   Logger.log('DENEME (hiçbir şey yazılmadı): ' + r.summary);
   r.lines.forEach(function (l) { Logger.log(l); });
   return r.summary;
@@ -67,11 +87,9 @@ function siteSenkronDene() {
 
 function siteSenkronKur() {
   siteSenkronDurdur();
-  SNK_HOURS.forEach(function (h) {
-    ScriptApp.newTrigger('siteSenkron').timeBased().everyDays(1).atHour(h).inTimezone(SNK_TZ).create();
-  });
-  var msg = 'Site senkronu kuruldu: her gün ' + SNK_HOURS.map(function (h) { return h + ':00'; }).join(' ve ') + ' civarı. İlk senkron şimdi çalışıyor… ';
-  return msg + siteSenkron();
+  ScriptApp.newTrigger('siteSenkron').timeBased().everyMinutes(SNK_EVERY_MIN).create();
+  var msg = 'Site senkronu kuruldu: ' + SNK_EVERY_MIN + ' dakikada bir (tam tarama saatte bir). İlk tam senkron şimdi çalışıyor… ';
+  return msg + siteSenkronTam();
 }
 
 function siteSenkronDurdur() {
@@ -83,35 +101,44 @@ function siteSenkronDurdur() {
 
 // ---------- Ana akış ----------
 
-function snkRun_(dry) {
+function snkRun_(dry, mode) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { summary: 'Başka bir senkron çalışıyor, atlandı.', lines: [] };
+  if (!lock.tryLock(mode === 'light' ? 5000 : 30000)) return { summary: 'Başka bir senkron çalışıyor, atlandı.', lines: [] };
   try {
-    return snkRunLocked_(dry);
+    return snkRunLocked_(dry, mode === 'light');
   } finally {
     lock.releaseLock();
   }
 }
 
-function snkRunLocked_(dry) {
+function snkRunLocked_(dry, light) {
   var props = PropertiesService.getScriptProperties();
   var lines = [];
   var stats = { added: 0, price: 0, off: 0, on: 0, filled: 0, advisors: 0, linked: 0 };
+  var drops = [];
 
-  // 1) Sitedeki ilanlar ve danışmanlar
-  var site = snkCollect_();
+  // 1) Sitedeki ilanlar ve danışmanlar (hafif taramada yalnızca kategori sayfaları)
+  var site = snkCollect_(light);
   var keys = Object.keys(site.listings);
   if (!keys.length) {
     var fail = 'Site okunamadı (' + site.errors.join(', ') + '), hiçbir şey değişmedi.';
-    if (!dry) snkLog_('Site senkronu başarısız', '', fail);
+    // Hafif taramada geçici hata sessiz geçilir; tam taramada Hareketler'e yazılır
+    if (!dry && !light) snkLog_('Site senkronu başarısız', '', fail);
     return { summary: fail, lines: lines };
   }
   var lastCount = Number(props.getProperty('SNK_LAST_COUNT') || 0);
-  var healthy = !site.errors.length && keys.length >= SNK_MIN_COUNT && keys.length >= Math.floor(lastCount * SNK_MIN_RATIO);
+  var healthy = !light && !site.errors.length && keys.length >= SNK_MIN_COUNT && keys.length >= Math.floor(lastCount * SNK_MIN_RATIO);
 
-  // İlan detay sayfaları (fiyat, danışman, yeni ilanların bilgileri)
-  var details = snkFetchAll_(keys);
-  keys.forEach(function (k) {
+  // İlan detay sayfaları (fiyat, danışman, yeni ilanların bilgileri).
+  // Hafif taramada yalnızca Sheet'te henüz olmayan ilanlarınki okunur.
+  var fetchKeys = keys;
+  if (light) {
+    var known = snkKnownKeys_();
+    fetchKeys = keys.filter(function (k) { return !known[k]; });
+    if (!fetchKeys.length) return { summary: 'Hafif tarama: sitede ' + keys.length + ' ilan, yeni ilan yok.', lines: lines };
+  }
+  var details = snkFetchAll_(fetchKeys);
+  fetchKeys.forEach(function (k) {
     var html = details[k];
     if (html) site.listings[k].data = snkParseListing_(html, k, site.listings[k].deal, site.listings[k].group);
   });
@@ -238,6 +265,7 @@ function snkRunLocked_(dry) {
         setCell(r, 'Fiyat', d['Fiyat']);
         changed = true;
         stats.price++;
+        if (parseInt(sitePrice, 10) < parseInt(snkDigits_(old) || '0', 10)) drops.push(r);
         lines.push('Fiyat değişti: ' + cell(r, 'İlan Başlığı') + ' ' + old + ' → ' + d['Fiyat']);
         if (!dry) snkLog_('Fiyat değişti (site)', cell(r, 'İlan Başlığı'), old + ' → ' + d['Fiyat']);
       }
@@ -298,7 +326,7 @@ function snkRunLocked_(dry) {
       lines.push('Pasif (siteden kalktı): ' + cell(r, 'İlan Başlığı') + ' · ' + cell(r, 'Danışman Bilgileri'));
       if (!dry) snkLog_('Durum: Pasif (siteden kalktı)', cell(r, 'İlan Başlığı'), cell(r, 'Danışman Bilgileri'));
     });
-  } else {
+  } else if (!light) {
     lines.push('Uyarı: site tam okunamadı (' + (site.errors.join(', ') || keys.length + ' ilan, önceki ' + lastCount) + '), siteden kalkan kontrolü bu sefer atlandı.');
   }
 
@@ -323,7 +351,13 @@ function snkRunLocked_(dry) {
       newRows.forEach(function (o) { snkLog_('İlan eklendi (siteden)', o['İlan Başlığı'], [o['İlan No'], o['Fiyat'], o['Danışman Bilgileri']].filter(Boolean).join(' · ')); });
       snkNotifyNew_(newRows);
     }
+    if (drops.length) snkNotifyDrops_(drops.map(function (r) {
+      var o = {};
+      Object.keys(map).forEach(function (h) { o[h] = String(values[r][map[h] - 1] || ''); });
+      return o;
+    }));
     if (healthy) props.setProperty('SNK_LAST_COUNT', String(keys.length));
+    if (!light) props.setProperty('SNK_LAST_FULL_MS', String(Date.now()));
   }
 
   var summary = 'Sitede ' + keys.length + ' ilan. Yeni ' + stats.added + ', fiyat ' + stats.price + ', pasif ' + stats.off +
@@ -332,14 +366,14 @@ function snkRunLocked_(dry) {
     props.setProperty('SNK_LAST_RUN', now);
     props.setProperty('SNK_LAST_SUMMARY', summary);
     var any = stats.added + stats.price + stats.off + stats.on + stats.linked + stats.advisors;
-    if (any || !healthy) snkLog_('Site senkronu', '', summary + (healthy ? '' : ' (siteden kalkan kontrolü atlandı)'));
+    if (any || (!healthy && !light)) snkLog_('Site senkronu', '', summary + (healthy || light ? '' : ' (siteden kalkan kontrolü atlandı)'));
   }
   return { summary: summary, lines: lines };
 }
 
 // ---------- Siteyi okuma ----------
 
-function snkCollect_() {
+function snkCollect_(light) {
   var out = { listings: {}, members: [], errors: [] };
   var add = function (path, deal, group) {
     var k = snkKey_(path);
@@ -351,6 +385,7 @@ function snkCollect_() {
     if (html === null) { out.errors.push(c[0]); return; }
     snkLinks_(html).forEach(function (p) { add(p, c[1], c[2]); });
   });
+  if (light) return out;
   // Ekibimiz: danışmanlar ve yalnızca danışman sayfasında görünen ilanlar
   var team = snkFetchAll_(['/tr/ekibimiz'])['/tr/ekibimiz'];
   if (team === null) { out.errors.push('/tr/ekibimiz'); return out; }
@@ -492,6 +527,8 @@ function snkKind_(group, title) {
   if (group === 'isyeri' || /dükkan|dukkan|işyeri|isyeri|iş yeri|mağaza|imalathane|depo|ofis|hangar/.test(t)) return 'Dükkan / İşyeri';
   if (/komple bina|\bbina\b/.test(t) && !/binada|binanın/.test(t)) return 'Bina';
   if (group === 'arsa' || /arsa|parsel|tarla|bahçe arazi|zeytinlik|arazi/.test(t)) return /tarla|zeytinlik|arazi/.test(t) ? 'Tarla / Bahçe' : 'Arsa';
+  // "müstakil binada 2+1 daire", "dubleks daire", "bahçe katı daire" gibi başlıklar dairedir
+  if (/da[iı]re/.test(t) && !/villa/.test(t)) return 'Daire';
   if (/villa|müstakil|mustakil|dubleks|tripleks|çiftlik ?evi/.test(t)) return 'Villa / Müstakil';
   return 'Daire';
 }
@@ -641,6 +678,39 @@ function snkNotifyNew_(rows) {
       body: rows.slice(0, 2).map(short).join(' · ') + (rows.length > 2 ? ' ve ' + (rows.length - 2) + ' ilan daha' : ''),
       url: '/#/?filtre=yeni',
       tag: 'news-add',
+    });
+  } catch (e) {
+    snkLog_('Bildirim hatası (site senkronu)', '', String(e).slice(0, 200));
+  }
+}
+
+// Sheet'te Site Linki olan ilanların anahtarları (durumu ne olursa olsun)
+function snkKnownKeys_() {
+  var sh = snkListingSheet_();
+  var map = snkHeaderMap_(sh);
+  var out = {};
+  if (!map['Site Linki'] || sh.getLastRow() < 2) return out;
+  sh.getRange(2, map['Site Linki'], sh.getLastRow() - 1, 1).getDisplayValues().forEach(function (v) {
+    if (v[0]) out[snkKey_(v[0])] = true;
+  });
+  return out;
+}
+
+// Sitede fiyatı düşen ilan: talebi uyan danışmana bildirim (uygulamadan fiyat düşürmeyle aynı)
+function snkNotifyDrops_(rows) {
+  try {
+    if (typeof sendPush_ !== 'function' || typeof matchRecipients_ !== 'function') return;
+    rows.forEach(function (o) {
+      var c = matchRecipients_(o, '');
+      var p = parseInt(snkDigits_(o['Fiyat']) || '0', 10);
+      Object.keys(c).forEach(function (email) {
+        sendPush_([email], false, {
+          title: 'Müşterine uyan ilanın fiyatı düştü',
+          body: String(o['İlan Başlığı']).slice(0, 60) + (p ? ' · ' + p.toLocaleString('tr-TR') + ' TL' : ''),
+          url: '/#/talepler',
+          tag: 'drop',
+        });
+      });
     });
   } catch (e) {
     snkLog_('Bildirim hatası (site senkronu)', '', String(e).slice(0, 200));

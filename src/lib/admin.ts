@@ -20,9 +20,12 @@ export const foldName = (s: string) =>
     .replace(/ü/g, 'u')
     .replace(/ö/g, 'o')
     .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9 ]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-// İlanın durumunu (pasif, satıldı, sil, aktife al) değiştirebilir mi: ilanın danışmanı veya yönetici
-export const canManageListing = (agentName: string, userName: string, email: string | null | undefined) =>
-  isAdmin(email) || (!!userName && foldName(agentName) === foldName(userName));
+// İlanın durumunu (pasif, satıldı, sil, aktife al) değiştirebilir mi: ilanın danışmanı, ilanı ekleyen veya yönetici
+export const canManageListing = (agentName: string, userName: string, email: string | null | undefined, addedBy?: string) =>
+  isAdmin(email) ||
+  (!!userName && foldName(agentName) === foldName(userName)) ||
+  (!!addedBy && !!email && addedBy.trim().toLowerCase() === email.trim().toLowerCase());
