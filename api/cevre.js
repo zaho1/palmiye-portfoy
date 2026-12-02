@@ -29,10 +29,10 @@ function segDist(p, a, b) {
 }
 
 async function overpass(query) {
-  let last = '';
+  const tried = [];
   for (const url of SERVERS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
       const r = await fetch(url, {
         method: 'POST',
@@ -41,14 +41,14 @@ async function overpass(query) {
         signal: ctrl.signal,
       });
       if (r.ok) return await r.json();
-      last = `${url} ${r.status}`;
+      tried.push(`${url.split('/')[2]} ${r.status} ${(await r.text()).slice(0, 120).replace(/\s+/g, ' ')}`);
     } catch (e) {
-      last = `${url} ${e.name}`;
+      tried.push(`${url.split('/')[2]} ${e.name}`);
     } finally {
       clearTimeout(timer);
     }
   }
-  throw new Error(last || 'Overpass yanıt vermedi');
+  throw new Error(tried.join(' | ') || 'Overpass yanıt vermedi');
 }
 
 export default async function handler(req, res) {
