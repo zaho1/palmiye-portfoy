@@ -2,8 +2,9 @@
 // Veri OpenStreetMap'ten (Overpass API). Sonuç 30 gün önbellekte tutulur; aynı konum tekrar sorulmaz.
 // Apps Script ilan başına bir kez çağırır ve sonucu Sheet'teki "Çevre" sütununa yazar.
 const SERVERS = [
-  'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 const UA = 'PalmiyePortfoy/1.0 (+https://palmiye-portfoy.vercel.app; real estate listing nearby info)'; // başlıkta yalnızca ASCII olabilir
@@ -28,11 +29,11 @@ function segDist(p, a, b) {
   return Math.sqrt(x * x + y * y) * (Math.PI / 180) * R;
 }
 
-async function overpass(query) {
+async function overpass(query, only) {
   const tried = [];
-  for (const url of SERVERS) {
+  for (const url of only !== undefined && SERVERS[only] ? [SERVERS[only]] : SERVERS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 25000);
     try {
       const r = await fetch(url, {
         method: 'POST',
@@ -43,7 +44,7 @@ async function overpass(query) {
       if (r.ok) return await r.json();
       tried.push(`${url.split('/')[2]} ${r.status} ${(await r.text()).slice(0, 120).replace(/\s+/g, ' ')}`);
     } catch (e) {
-      tried.push(`${url.split('/')[2]} ${e.name}`);
+      tried.push(`${url.split('/')[2]} ${e.name} ${(e.cause && (e.cause.code || e.cause.message)) || ''}`.trim());
     } finally {
       clearTimeout(timer);
     }
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
 way(around:4000,${at})[natural=coastline];
 out geom;`;
   try {
-    const data = await overpass(q);
+    const data = await overpass(q, req.query.s !== undefined ? Number(req.query.s) : undefined);
     const p = { lat, lng };
     const best = {};
     const keep = (key, m) => {
