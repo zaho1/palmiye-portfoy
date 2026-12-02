@@ -6,7 +6,7 @@ const SERVERS = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
-const UA = 'PalmiyePortfoy/1.0 (+https://palmiye-portfoy.vercel.app; emlak ofisi ilan çevre bilgisi)';
+const UA = 'PalmiyePortfoy/1.0 (+https://palmiye-portfoy.vercel.app; real estate listing nearby info)'; // başlıkta yalnızca ASCII olabilir
 
 const R = 6371000;
 const rad = (d) => (d * Math.PI) / 180;
