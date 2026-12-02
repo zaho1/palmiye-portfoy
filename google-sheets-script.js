@@ -846,7 +846,7 @@ function haftalikOzetKur() {
     if (t.getHandlerFunction() === 'haftalikOzet') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('haftalikOzet').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).inTimezone(TZ).create();
-  return 'Haftalık özet kuruldu (pazartesi 09:00). Şimdiki özet: ' + haftalikOzet();
+  return 'Haftalık özet kuruldu: her pazartesi 09:00 civarı yöneticilere gider.';
 }
 
 // Yeni müşteri talebi: herkese ofis haberi + talebe uyan ilanı olan danışmana kişisel bildirim
