@@ -68,7 +68,7 @@ function steps(isIphoneBrowser: boolean): Step[] {
       icon: <Share2 className="w-6 h-6" />,
       title: 'Müşteriyle paylaşmak',
       points: [
-        '"Müşteriye gönder" hazır bir WhatsApp metni oluşturur. Ada/parsel, mal sahibi ve ofis içi bilgiler bu metne asla girmez.',
+        '"Müşteriye gönder" ilanın fotoğraflarını ve hazır metnini tek dokunuşla WhatsApp\'a verir. Ada/parsel, mal sahibi ve ofis içi bilgiler bu metne asla girmez.',
         '"Broşür" yazdırılabilir, PDF olarak gönderilebilir.',
         'Müşteri yanındayken Ben › "Sunum modu"nu aç: ofis içi bilgiler ekrandan gizlenir.',
       ],

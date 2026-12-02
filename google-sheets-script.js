@@ -787,6 +787,68 @@ function sendPush_(emails, news, msg, exclude) {
   }
 }
 
+// Talebi "Kapandı" yapar ve Hareketler'e yazar
+function closeRequestById_(id, who, why) {
+  var sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
+  var map = headerMap_(sh, ['Talep No', 'Durum']);
+  var ids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
+  for (var j = 1; j < ids.length; j++) {
+    if (String(ids[j][0]) === String(id)) {
+      setCells_(sh, j + 1, map, { 'Durum': 'Kapandı' });
+      break;
+    }
+  }
+  log_(who, 'Müşteri talebi kapandı', '', id + (why ? ' (' + why + ')' : ''));
+}
+
+// ---------- Haftalık özet (yöneticilere, pazartesi sabahı) ----------
+// Son 7 gün: yeni ilan (uygulamadan / siteden), yeni talep, talebe uyan ilan, satış (uygulamadan olanlar ayrı),
+// uygulamayı kullanan danışman sayısı. Bildirim olarak gider; aynı özet Hareketler'e de yazılır.
+function haftalikOzet() {
+  var since = new Date(new Date().getTime() - 7 * 86400000);
+  var sinceStr = Utilities.formatDate(since, TZ, 'yyyy-MM-dd HH:mm');
+  var after = function (d) { return String(d || '').slice(0, 16) >= sinceStr; };
+  var listings = readRows_(listingSheet_());
+  var newApp = 0, newSite = 0;
+  listings.forEach(function (r) {
+    if (!after(r['Eklenme Tarihi'])) return;
+    if (String(r['Site Linki'] || '').trim() && !String(r['Ekleyen'] || '').trim()) newSite++;
+    else newApp++;
+  });
+  var active = listings.filter(function (r) { return String(r['Durum'] || '').trim() === 'Aktif'; });
+  var reqs = readSheet_('Talepler');
+  var newReqs = reqs.filter(function (r) { return after(r['Tarih']); });
+  var matchedReqs = newReqs.filter(function (r) {
+    var q = {}; Object.keys(r).forEach(function (k) { q[k] = r[k]; }); q['Durum'] = 'Açık';
+    return active.some(function (p) { return requestMatches_(q, p); });
+  }).length;
+  var sales = readSheet_('Satışlar').filter(function (r) { return after(r['Tarih']); });
+  var appSales = sales.filter(function (r) { return String(r['Uygulamadan'] || '') === 'Evet'; }).length;
+  var users = 0;
+  var weekAgo = Utilities.formatDate(since, TZ, 'yyyy-MM-dd');
+  readSheet_('Giriş Geçmişi').forEach(function (r) {
+    var m = String(r['Son Giriş'] || '').match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    if (m && m[3] + '-' + m[2] + '-' + m[1] >= weekAgo) users++;
+  });
+  var body = [
+    (newApp + newSite) + ' yeni ilan (' + newApp + ' uygulamadan)',
+    newReqs.length + ' yeni talep' + (newReqs.length ? ', ' + matchedReqs + ' tanesine uyan ilan var' : ''),
+    sales.length + ' satış' + (sales.length ? ' (' + appSales + ' uygulamadan)' : ''),
+    users + ' danışman kullandı · ' + active.length + ' aktif ilan',
+  ].join(' · ');
+  log_('sistem', 'Haftalık özet', '', body);
+  sendPush_(ADMIN_EMAILS, false, { title: 'Palmiye haftalık özet', body: body, url: '/#/ben', tag: 'weekly' });
+  return body;
+}
+// Bir kez çalıştırılır: her pazartesi ~09:00'da haftalık özeti gönderen zamanlayıcıyı kurar
+function haftalikOzetKur() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'haftalikOzet') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('haftalikOzet').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).inTimezone(TZ).create();
+  return 'Haftalık özet kuruldu (pazartesi 09:00). Şimdiki özet: ' + haftalikOzet();
+}
+
 // Yeni müşteri talebi: herkese ofis haberi + talebe uyan ilanı olan danışmana kişisel bildirim
 function notifyNewRequest_(req, who) {
   try {
@@ -1113,7 +1175,11 @@ function doPost(e) {
           'Getiren Danışman': s.broughtBy || '',
           'Müşteri Kaynağı': s.source || '',
           'Kaydeden': who,
+          // Komisyon paylaşımı için: satış uygulamadaki bir müşteri talebinden mi geldi
+          'Uygulamadan': s.requestId ? 'Evet' : 'Hayır',
+          'Talep No': s.requestId || '',
         });
+        if (s.requestId) closeRequestById_(s.requestId, who, 'satış: ' + data.title);
         log_(who, 'Satıldı / kiralandı', data.title, (s.price || '') + (s.broughtBy ? ' · ' + s.broughtBy : ''));
         var seller = advisorByEmail_(who);
         sendPush_(null, true, {
@@ -1304,16 +1370,7 @@ function doPost(e) {
     }
 
     if (data.action === 'closeRequest') {
-      sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
-      map = headerMap_(sh, ['Talep No', 'Durum']);
-      var ids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
-      for (var j = 1; j < ids.length; j++) {
-        if (String(ids[j][0]) === String(data.id)) {
-          setCells_(sh, j + 1, map, { 'Durum': 'Kapandı' });
-          break;
-        }
-      }
-      log_(who, 'Müşteri talebi kapandı', '', data.id);
+      closeRequestById_(data.id, who, '');
       return json_({ success: true });
     }
 

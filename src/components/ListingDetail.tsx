@@ -1,11 +1,10 @@
 import { canManageListing } from '../lib/admin';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calculator, Check, Pencil, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Lock, MapPin, MessageCircle, Phone, RotateCcw, Search, Share2, Trash2 } from 'lucide-react';
+import { Calculator, Check, Pencil, ChevronLeft, ChevronRight, ExternalLink, FileText, Lock, MapPin, MessageCircle, Phone, RotateCcw, Search, Share2, Trash2 } from 'lucide-react';
 import type { ActivityEntry, CustomerRequest, ListingStatus, OwnerInfo, ParcelFields, Property } from '../types';
 import ParcelCard from './ParcelCard';
 import {
   coordsOf,
-  customerShareText,
   phoneDigits,
   daysSince,
   fetchOwner,
@@ -27,6 +26,7 @@ import { useSettings } from '../lib/settings';
 import { StatusPill, Thumb } from './ui';
 import Dialog, { btnDanger, btnPrimary, btnSecondary } from './Dialog';
 import MapView from './MapView';
+import ShareListings from './ShareListings';
 import { FavoriteButton } from './ListingList';
 
 export interface DetailActions {
@@ -55,14 +55,16 @@ interface Props {
 
 type Pending = null | 'share' | 'sold' | 'delete' | 'price' | 'owner';
 
-const SALE_SOURCES = ['Sahibinden', 'Instagram', 'Tabela / ofis', 'Tavsiye', 'Portföy paylaşımı', 'Diğer'];
+const SALE_SOURCES = ['Sahibinden', 'Instagram', 'Tabela / ofis', 'Tavsiye', 'Portföy paylaşımı', 'Uygulamadaki talep', 'Diğer'];
+const APP_SOURCE = 'Uygulamadaki talep';
+const requestLabel = (r: CustomerRequest) =>
+  [r.id, [r.deal, r.kind, r.rooms, r.region].filter(Boolean).join(' '), r.customer, r.agentName].filter(Boolean).join(' · ');
 const EMPTY_OWNER: OwnerInfo = { name: '', phone: '', authorization: '', authorizationEnd: '', commission: '', keyLocation: '', note: '' };
 
 export default function ListingDetail({ property: p, properties, presentMode, requests, activity, officeKey, v2Ready, actions, userName, currentUser }: Props) {
   const images = p.images?.length ? p.images : [];
   const [index, setIndex] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
-  const [copied, setCopied] = useState(false);
   const [newPrice, setNewPrice] = useState(String(p.price));
   const [sale, setSale] = useState<SaleRecord>({ listPrice: String(p.price), price: String(p.price), broughtBy: p.agentName, source: SALE_SOURCES[0] });
   const [note, setNote] = useState('');
@@ -108,6 +110,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
 
   const agents = useMemo(() => Array.from(new Set(properties.map((x) => x.agentName))).sort((a, b) => a.localeCompare(b, 'tr')), [properties]);
   const matched = useMemo(() => requestsFor(p, requests), [p, requests]);
+  const otherOpen = useMemo(() => requests.filter((r) => r.status === 'Açık' && !matched.includes(r)), [requests, matched]);
   const history = useMemo(() => activity.filter((a) => a.title === p.title).slice(0, 12), [activity, p.title]);
 
   const wa = whatsappUrl(p);
@@ -115,7 +118,6 @@ export default function ListingDetail({ property: p, properties, presentMode, re
   const size = parseSize(p.size);
   const perM2 = pricePerM2(p);
   const rent = isRent(p);
-  const shareText = customerShareText(p, settings.shareSignature);
   const stale = isStale(p, settings.staleDays);
   const place = [p.neighborhood, p.region !== 'Belirtilmemiş' ? p.region : '', 'Yalova'].filter(Boolean).join(', ');
   const coords = coordsOf(p);
@@ -132,16 +134,6 @@ export default function ListingDetail({ property: p, properties, presentMode, re
     ['Bölge', p.region !== 'Belirtilmemiş' ? p.region : ''],
     ['Mahalle', p.neighborhood],
   ].filter(([, v]) => v) as [string, string][];
-
-  const copyShare = async () => {
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   const submitOwner = () => {
     setOwner(ownerDraft);
@@ -521,25 +513,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
         </aside>
       </div>
 
-      {pending === 'share' && (
-        <Dialog
-          title="Müşteriye gönder"
-          onClose={closeDialog}
-          actions={
-            <>
-              <button onClick={copyShare} className={btnSecondary}>
-                <Copy className="w-4 h-4" /> {copied ? 'Kopyalandı' : 'Metni kopyala'}
-              </button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className={btnPrimary}>
-                <MessageCircle className="w-4 h-4" /> WhatsApp'ta seç
-              </a>
-            </>
-          }
-        >
-          <p>Ada/parsel, mal sahibi ve ofis notları bu metinde yok. WhatsApp'ta müşteriyi seçip fotoğrafları ayrıca ekleyebilirsiniz.</p>
-          <pre className="mt-3 whitespace-pre-wrap font-sans text-ink bg-surface rounded-lg p-3 text-sm">{shareText}</pre>
-        </Dialog>
-      )}
+      {pending === 'share' && <ShareListings items={[p]} signature={settings.shareSignature} onClose={closeDialog} />}
 
       {pending === 'price' && (
         <Dialog
@@ -590,11 +564,38 @@ export default function ListingDetail({ property: p, properties, presentMode, re
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="ssrc" className="block text-sm font-medium mb-2">Müşteri nereden geldi?</label>
-              <select id="ssrc" value={sale.source} onChange={(e) => setSale({ ...sale, source: e.target.value })} className="field">
-                {SALE_SOURCES.map((s) => <option key={s}>{s}</option>)}
+              <label htmlFor="sreq" className="block text-sm font-medium mb-2">Uygulamadaki bir müşteri talebinden mi geldi?</label>
+              <select
+                id="sreq"
+                value={sale.requestId ?? ''}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSale({ ...sale, requestId: id || undefined, source: id ? APP_SOURCE : sale.source === APP_SOURCE ? SALE_SOURCES[0] : sale.source });
+                }}
+                className="field"
+              >
+                <option value="">Hayır</option>
+                {matched.length > 0 && (
+                  <optgroup label="Bu ilana uyan talepler">
+                    {matched.map((r) => <option key={r.id} value={r.id}>{requestLabel(r)}</option>)}
+                  </optgroup>
+                )}
+                {otherOpen.length > 0 && (
+                  <optgroup label="Diğer açık talepler">
+                    {otherOpen.map((r) => <option key={r.id} value={r.id}>{requestLabel(r)}</option>)}
+                  </optgroup>
+                )}
               </select>
+              {sale.requestId && <p className="mt-1 text-xs text-faint">Talep satışla birlikte kapanır ve satış "uygulamadan" olarak kaydedilir.</p>}
             </div>
+            {!sale.requestId && (
+              <div className="sm:col-span-2">
+                <label htmlFor="ssrc" className="block text-sm font-medium mb-2">Müşteri nereden geldi?</label>
+                <select id="ssrc" value={sale.source} onChange={(e) => setSale({ ...sale, source: e.target.value })} className="field">
+                  {SALE_SOURCES.filter((s) => s !== APP_SOURCE).map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+            )}
           </div>
           <p className="mt-3">İlan Satılan sekmesine geçer, satış yönetici özetine işlenir.</p>
         </Dialog>

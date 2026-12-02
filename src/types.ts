@@ -16,6 +16,8 @@ export interface Property {
   agentPhone: string;
   // İlanı uygulamadan ekleyenin e-postası ("Ekleyen" sütunu); siteden gelenlerde boş
   addedBy?: string;
+  // Ofis sitesindeki ilan sayfası (siteden gelen ilanlarda)
+  siteUrl?: string;
   whatsappUrl?: string;
   status: ListingStatus;
   // v2 sütunları: eski satırlarda boş olabilir

@@ -372,6 +372,7 @@ export default function App() {
             setToast({ message: `${p.id} eski durumuna döndü. Satışlar sayfasındaki kaydı elle silin.` });
           },
         });
+        if (sale.requestId) setRequests((prev) => prev.map((x) => (x.id === sale.requestId ? { ...x, status: 'Kapandı' } : x)));
         write(() => recordSale(p.title, sale), () => { forgetPatch(p.title); patch(p.id, before); }, p.id);
       },
       touch: (p: Property) => {

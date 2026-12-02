@@ -133,6 +133,7 @@ function rowToProperty(row: Record<string, string>, index: number): Property {
     agentName: row['Danışman Bilgileri'] || 'Palmiye Danışmanı',
     agentPhone: row['Danışmanın Telefon Numarası'] || '',
     addedBy: (row['Ekleyen'] || '').trim().toLowerCase(),
+    siteUrl: (row['Site Linki'] || '').trim(),
     whatsappUrl: row['WhatsApp Link'] || '',
     status: (row['Durum'] || 'Aktif') as ListingStatus,
     region: detectRegion(row),
@@ -477,6 +478,8 @@ export interface SaleRecord {
   price: string;
   broughtBy: string;
   source: string;
+  // Satış uygulamadaki bir müşteri talebinden geldiyse o talebin numarası (talep de kapanır)
+  requestId?: string;
 }
 export const recordSale = (title: string, sale: SaleRecord) => post({ action: 'recordSale', title, sale });
 
@@ -713,6 +716,7 @@ export function customerShareText(p: Property, signature = 'Palmiye Yatırım') 
     '',
     `Bilgi için: ${p.agentName}${p.agentPhone ? ` · ${formatPhone(p.agentPhone)}` : ''}`,
     p.lat !== undefined && p.lng !== undefined ? `Konum: https://maps.google.com/?q=${p.lat},${p.lng}` : '',
+    p.siteUrl ? `Tüm fotoğraflar ve detaylar: ${p.siteUrl}` : '',
     signature,
   ];
   return lines.filter((l, i) => l !== '' || i === 5).join('\n');

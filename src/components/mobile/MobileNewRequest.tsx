@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { REGIONS, formatPrice, parseSize, type NewRequest } from '../../lib/sheets';
 import { matchesFor } from '../../lib/match';
+import { parseQuickRequest, quickSummary } from '../../lib/quickRequest';
 import type { Property } from '../../types';
 import { haptic, requestDraftStore } from '../../lib/personal';
 import { Chip, MField, Segmented, btnBig } from './controls';
@@ -56,6 +57,44 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
     setForm((f) => ({ ...f, ...change }));
   };
   const isLand = LAND.includes(form.kind);
+
+  // Hızlı yaz: serbest metin/WhatsApp mesajı yazıldıkça alanlar kendiliğinden dolar.
+  // Yalnızca metinde bulunan alanlar değişir; danışman aşağıdan düzeltebilir.
+  const [quick, setQuick] = useState('');
+  const autoNote = useRef('');
+  useEffect(() => {
+    if (!quick.trim()) return;
+    const t = window.setTimeout(() => {
+      const q = parseQuickRequest(quick);
+      setError('');
+      setForm((f) => {
+        const next = { ...f };
+        if (q.customer) next.customer = q.customer;
+        if (q.deal) next.deal = q.deal;
+        if (q.kind) next.kind = q.kind;
+        if (q.region) next.region = q.region;
+        if (LAND.includes(next.kind)) next.rooms = '';
+        else if (q.rooms) next.rooms = q.rooms;
+        if (q.maxPrice) next.maxPrice = q.maxPrice;
+        if (q.minSize) next.minSize = q.minSize;
+        if (!f.note.trim() || f.note === autoNote.current) {
+          next.note = q.note;
+          autoNote.current = q.note;
+        }
+        return next;
+      });
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [quick]);
+  const understood = useMemo(() => (quick.trim() ? quickSummary(parseQuickRequest(quick)) : []), [quick]);
+  const pasteQuick = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t.trim()) setQuick(t.trim());
+    } catch {
+      /* izin verilmedi: kutuya uzun basıp yapıştırabilir */
+    }
+  };
 
   // Formdaki talebe şu an uyan ilan sayısı: kaydetmeden önce görülür
   const preview = useMemo(
@@ -117,6 +156,29 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
             </button>
           </div>
         )}
+        <div className="rounded-2xl bg-surface p-4">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <label htmlFor="mr-quick" className="text-[15px] font-medium">Hızlı yaz</label>
+            <button type="button" onClick={pasteQuick} className="min-h-11 px-3 -mr-2 text-[15px] underline underline-offset-2">Yapıştır</button>
+          </div>
+          <textarea
+            id="mr-quick"
+            rows={3}
+            enterKeyHint="done"
+            placeholder="Örn. Ahmet Bey, Çiftlikköy'de 3+1 satılık daire, 5 milyona kadar, en az 120 m²"
+            value={quick}
+            onChange={(e) => setQuick(e.target.value)}
+            className="field-lg py-3 leading-6"
+          />
+          <p className="text-[13px] mt-1.5 text-faint" aria-live="polite">
+            {understood.length ? (
+              <>Anladığım: <span className="text-ink">{understood.join(' · ')}</span>. Gerekirse aşağıdan düzelt.</>
+            ) : (
+              'Müşterinin mesajını yapıştır ya da klavyedeki mikrofonla söyle; aşağıdaki alanlar kendiliğinden dolar.'
+            )}
+          </p>
+        </div>
+
         <MField label="Müşteri (ad veya takma ad)" htmlFor="mr-customer">
           <input id="mr-customer" autoComplete="off" enterKeyHint="next" placeholder="Örn. Ahmet Bey, Çiftlikköy'lü" value={form.customer ?? ''} onChange={(e) => patch({ customer: e.target.value })} className="field-lg" />
         </MField>
