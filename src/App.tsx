@@ -159,7 +159,8 @@ export default function App() {
   );
 
   const userName = useMemo(
-    () => profileName || personOf(currentUser ?? '')?.name || currentUser || '',
+    // Rehberdeki (Danışmanlar sayfası) güncel ad önce gelir: ad sonradan düzeltilirse telefonda eski ad kalmasın
+    () => personOf(currentUser ?? '')?.name || profileName || currentUser || '',
     // rehber değişince ad güncellenir
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [profileName, currentUser, directory],
