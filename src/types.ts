@@ -14,6 +14,8 @@ export interface Property {
   adaParsel?: string;
   agentName: string;
   agentPhone: string;
+  // İlanı uygulamadan ekleyenin e-postası ("Ekleyen" sütunu); siteden gelenlerde boş
+  addedBy?: string;
   whatsappUrl?: string;
   status: ListingStatus;
   // v2 sütunları: eski satırlarda boş olabilir

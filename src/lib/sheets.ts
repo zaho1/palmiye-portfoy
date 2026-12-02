@@ -132,6 +132,7 @@ function rowToProperty(row: Record<string, string>, index: number): Property {
     adaParsel: row['Ada/Parsel'] || '',
     agentName: row['Danışman Bilgileri'] || 'Palmiye Danışmanı',
     agentPhone: row['Danışmanın Telefon Numarası'] || '',
+    addedBy: (row['Ekleyen'] || '').trim().toLowerCase(),
     whatsappUrl: row['WhatsApp Link'] || '',
     status: (row['Durum'] || 'Aktif') as ListingStatus,
     region: detectRegion(row),

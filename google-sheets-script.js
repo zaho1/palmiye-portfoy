@@ -135,6 +135,11 @@ function appendObject_(sh, obj) {
   return r;
 }
 
+// Satırın "Ekleyen" (uygulamadan ekleyenin e-postası) değeri
+function addedByAt_(sh, map, row) {
+  return map['Ekleyen'] ? String(sh.getRange(row, map['Ekleyen']).getDisplayValue()).trim() : '';
+}
+
 function findRowByTitle_(sh, map, title) {
   var col = map['İlan Başlığı'];
   if (!col) return -1;
@@ -233,13 +238,14 @@ function parseSize_(s) {
 function foldName_(s) {
   return String(s || '').replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase()
     .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 }
-// İlanın durumunu/fiyatını/bilgisini değiştirebilir mi: ilanın danışmanı veya yönetici
-function canManage_(g, ownerName) {
+// İlanın durumunu/fiyatını/bilgisini değiştirebilir mi: ilanın danışmanı, ilanı uygulamadan ekleyen veya yönetici
+function canManage_(g, ownerName, addedBy) {
   if (g.advisor && ADMIN_EMAILS.indexOf(g.advisor.email) !== -1) return { ok: true };
   if (!g.advisor) return { ok: false, message: 'Bu işlem için kişisel hesabınızla giriş yapın.' };
   if (foldName_(ownerName) === foldName_(g.advisor.name)) return { ok: true };
+  if (addedBy && String(addedBy).trim().toLowerCase() === g.advisor.email) return { ok: true };
   return { ok: false, message: 'Bu ilanda değişikliği yalnızca danışmanı (' + (ownerName || 'atanmamış') + ') ve yöneticiler yapabilir.' };
 }
 // Kalıcı ilan numarası: "İlan No" sütunu. Boş satırlara, eski sıra numarasıyla aynı (PLM-101 + sıra) numara verilir;
@@ -454,10 +460,10 @@ function advisorByEmail_(email) {
   return null;
 }
 function advisorByName_(name) {
-  name = lowerTr_(String(name || '').trim());
+  name = foldName_(name);
   if (!name) return null;
   var list = advisors_();
-  for (var i = 0; i < list.length; i++) if (lowerTr_(list[i].name) === name) return list[i];
+  for (var i = 0; i < list.length; i++) if (foldName_(list[i].name) === name) return list[i];
   return null;
 }
 
@@ -781,6 +787,47 @@ function sendPush_(emails, news, msg, exclude) {
   }
 }
 
+// Yeni müşteri talebi: herkese ofis haberi + talebe uyan ilanı olan danışmana kişisel bildirim
+function notifyNewRequest_(req, who) {
+  try {
+    var asker = advisorByEmail_(who);
+    var askerName = asker ? asker.name : String(req['Danışman'] || '');
+    var budget = parsePrice_(req['En Çok Fiyat']);
+    var what = [req['Tür'], req['Cins'], req['Bölge'], req['Oda Sayısı'], budget ? 'en çok ' + budget.toLocaleString('tr-TR') + ' TL' : '']
+      .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · ');
+    var owners = {};
+    var matched = 0;
+    readRows_(listingSheet_()).forEach(function (p) {
+      if (!requestMatches_(req, p)) return;
+      matched++;
+      var email = String(p['Ekleyen'] || '').trim().toLowerCase();
+      if (email.indexOf('@') < 0) {
+        var a = advisorByName_(p['Danışman Bilgileri']);
+        email = a ? a.email : '';
+      }
+      if (!email || email === String(who).toLowerCase()) return;
+      (owners[email] = owners[email] || []).push(String(p['İlan Başlığı'] || '').slice(0, 45));
+    });
+    Object.keys(owners).forEach(function (email) {
+      var t = owners[email];
+      sendPush_([email], false, {
+        title: t.length > 1 ? t.length + ' ilanın yeni bir talebe uyuyor' : 'İlanın yeni bir talebe uyuyor',
+        body: (askerName ? askerName + ' müşteri arıyor: ' : '') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
+        url: '/#/talepler',
+        tag: 'req-match',
+      });
+    });
+    sendPush_(null, true, {
+      title: 'Ofiste yeni müşteri talebi',
+      body: [what || 'Yeni talep', askerName, matched ? matched + ' ilan uyuyor' : 'uyan ilan yok'].filter(Boolean).join(' · '),
+      url: '/#/talepler',
+      tag: 'news-request',
+    }, who);
+  } catch (e) {
+    log_('sistem', 'Bildirim hatası', '', String(e).slice(0, 200));
+  }
+}
+
 function sendPushEach_(counts, build) {
   Object.keys(counts).forEach(function (email) {
     sendPush_([email], false, build(counts[email]));
@@ -1023,7 +1070,7 @@ function doPost(e) {
       // Fiyat da yalnızca ilanın danışmanı ve yöneticilerce değiştirilir
       if (data.action === 'updateStatus' || data.action === 'recordSale' || data.action === 'updatePrice') {
         var ownerName = map['Danışman Bilgileri'] ? sh.getRange(row, map['Danışman Bilgileri']).getDisplayValue() : '';
-        var allowed = canManage_(g, ownerName);
+        var allowed = canManage_(g, ownerName, addedByAt_(sh, map, row));
         if (!allowed.ok) return json_({ success: false, message: allowed.message });
       }
 
@@ -1131,7 +1178,7 @@ function doPost(e) {
       row = findRowByTitle_(sh, map, data.title);
       if (row < 0) return json_({ success: false, message: 'İlan bulunamadı' });
       var ownerNow = map['Danışman Bilgileri'] ? sh.getRange(row, map['Danışman Bilgileri']).getDisplayValue() : '';
-      var can = canManage_(g, ownerNow);
+      var can = canManage_(g, ownerNow, addedByAt_(sh, map, row));
       if (!can.ok) return json_({ success: false, message: can.message });
       var ef = data.fields || {};
       var edit = {};
@@ -1226,6 +1273,7 @@ function doPost(e) {
       req['Talep No'] = 'T-' + new Date().getTime().toString(36).toUpperCase();
       appendObject_(sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']), req);
       log_(who, 'Müşteri talebi eklendi', '', req['Talep No']);
+      notifyNewRequest_(req, who);
       return json_({ success: true });
     }
 
