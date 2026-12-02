@@ -18,6 +18,8 @@ export interface Property {
   addedBy?: string;
   // Ofis sitesindeki ilan sayfası (siteden gelen ilanlarda)
   siteUrl?: string;
+  // "Çevre" sütunu: deniz/okul/market/eczane/hastane mesafeleri (bkz. lib/nearby.ts)
+  nearby?: string;
   whatsappUrl?: string;
   status: ListingStatus;
   // v2 sütunları: eski satırlarda boş olabilir

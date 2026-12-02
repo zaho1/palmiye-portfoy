@@ -13,6 +13,7 @@ import {
   formatPrice,
   isRent,
   isStale,
+  parsePrice,
   parseSize,
   priceDropped,
   pricePerM2,
@@ -28,6 +29,8 @@ import Dialog, { btnDanger, btnPrimary, btnSecondary } from './Dialog';
 import MapView from './MapView';
 import ShareListings from './ShareListings';
 import { daysUntil, defaultVisit, downloadIcs, googleCalendarUrl, type Visit } from '../lib/visit';
+import { loadRates, type Rates } from '../lib/shareLang';
+import { nearbyParts, parseNearby } from '../lib/nearby';
 import { FavoriteButton } from './ListingList';
 
 export interface DetailActions {
@@ -78,6 +81,16 @@ export default function ListingDetail({ property: p, properties, presentMode, re
   const canManage = canManageListing(p.agentName, userName, currentUser, p.addedBy);
   const closeDialog = useCallback(() => setPending(null), []);
   const [visit, setVisit] = useState<Visit>(defaultVisit);
+  // Fiyatın güncel TCMB kuruyla döviz karşılığı (yabancı müşteriye anlatırken)
+  const [rates, setRates] = useState<Rates | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadRates().then((r) => live && setRates(r));
+    return () => {
+      live = false;
+    };
+  }, [p.id]);
+  const nearby = useMemo(() => nearbyParts(parseNearby(p.nearby), 'tr'), [p.nearby]);
 
   const prev = useCallback(() => setIndex((i) => (i === 0 ? images.length - 1 : i - 1)), [images.length]);
   const next = useCallback(() => setIndex((i) => (i === images.length - 1 ? 0 : i + 1)), [images.length]);
@@ -309,6 +322,12 @@ export default function ListingDetail({ property: p, properties, presentMode, re
               <h2 className="text-base font-semibold">Konum</h2>
               <p className="text-sm text-muted">{place}</p>
             </div>
+            {nearby.length > 0 && (
+              <p className="mt-2 text-sm">
+                <span className="text-muted">Yakın çevre (kuş uçuşu): </span>
+                <span className="num">{nearby.join(' · ')}</span>
+              </p>
+            )}
             {coords ? (
               <MapView
                 key={`${p.id}-${coords.approx}`}
@@ -413,6 +432,12 @@ export default function ListingDetail({ property: p, properties, presentMode, re
             </p>
             {priceDropped(p) && <p className="text-sm text-faint num mt-1"><span className="line-through">{formatPrice(p.oldPrice || '')}</span> idi</p>}
             {perM2 && !rent && <p className="text-sm text-faint num mt-1">{perM2}</p>}
+            {rates && parsePrice(p.price) > 0 && (
+              <p className="text-sm text-faint num mt-1" title={`TCMB döviz satış kuru, ${rates.date}`}>
+                ≈ {Math.round(parsePrice(p.price) / rates.USD).toLocaleString('tr-TR')} USD · {Math.round(parsePrice(p.price) / rates.EUR).toLocaleString('tr-TR')} EUR
+                <span className="text-xs"> (TCMB {rates.date})</span>
+              </p>
+            )}
           </div>
 
           <div className="bg-surface rounded-xl p-5">

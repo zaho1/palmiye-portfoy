@@ -3,6 +3,7 @@
 // danışmanın Türkçe yazdığı başlık ve açıklama çevrilmez. Ada/parsel ve ofis içi bilgiler hiç girmez.
 import type { Property } from '../types';
 import { formatPhone, isRent, kindOf, parsePrice, parseSize } from './sheets';
+import { nearbyLine } from './nearby';
 
 export type ShareLang = 'tr' | 'en' | 'ar';
 export const SHARE_LANGS: { id: ShareLang; label: string }[] = [
@@ -117,6 +118,7 @@ export function foreignShareText(p: Property, lang: 'en' | 'ar', rates?: Rates |
       [size ? `المساحة: ${fmt(size)} م²` : '', p.rooms ? `الغرف: ${p.rooms}` : '', ageText].filter(Boolean).join(' · '),
       heat ? `التدفئة: ${heat.ar}` : '',
       feats.length ? `المميزات: ${feats.join('، ')}` : '',
+      nearbyLine(p.nearby, 'ar'),
       priceLine(p, 'ar', rates),
       '',
       withContact ? `للتواصل: ${p.agentName}${phone ? ` · ${phone}` : ''}` : '',
@@ -124,7 +126,7 @@ export function foreignShareText(p: Property, lang: 'en' | 'ar', rates?: Rates |
       maps ? `الموقع: ${maps}` : '',
       p.siteUrl ? `صور وتفاصيل إضافية (باللغة التركية): ${p.siteUrl}` : '',
     ]
-      .filter((l, i) => l !== '' || i === 5)
+      .filter((l, i) => l !== '' || i === 6)
       .join('\n');
   }
 
@@ -135,6 +137,7 @@ export function foreignShareText(p: Property, lang: 'en' | 'ar', rates?: Rates |
     [size ? `Area: ${fmt(size)} m²` : '', p.rooms ? `Rooms: ${p.rooms}` : '', ageText].filter(Boolean).join(' · '),
     heat ? `Heating: ${heat.en}` : '',
     feats.length ? `Features: ${feats.join(', ')}` : '',
+    nearbyLine(p.nearby, 'en'),
     priceLine(p, 'en', rates),
     '',
     withContact ? `Contact: ${p.agentName}${phone ? ` · ${phone}` : ''}` : '',
@@ -142,7 +145,7 @@ export function foreignShareText(p: Property, lang: 'en' | 'ar', rates?: Rates |
     maps ? `Location: ${maps}` : '',
     p.siteUrl ? `More photos and details (in Turkish): ${p.siteUrl}` : '',
   ]
-    .filter((l, i) => l !== '' || i === 5)
+    .filter((l, i) => l !== '' || i === 6)
     .join('\n');
 }
 
@@ -156,9 +159,13 @@ export const FOREIGN_HEADER: Record<'en' | 'ar', string> = {
 };
 
 // Güncel TCMB kuru (/api/kur). Alınamazsa null; metin döviz karşılığı olmadan gider.
+// Uygulama günlerce açık kalabildiği için 30 dakikadan eski kur yeniden alınır (TCMB kuru iş günleri güncellenir).
 let ratesCache: Promise<Rates | null> | null = null;
+let ratesAt = 0;
 export function loadRates(): Promise<Rates | null> {
+  if (ratesCache && Date.now() - ratesAt > 30 * 60_000) ratesCache = null;
   if (!ratesCache) {
+    ratesAt = Date.now();
     ratesCache = fetch('/api/kur')
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => (j && j.USD > 0 && j.EUR > 0 ? (j as Rates) : null))
