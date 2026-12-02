@@ -976,14 +976,47 @@ function morningDigest() {
     var a = advisorByName_(p['Danışman Bilgileri']);
     if (a) stale[a.email] = (stale[a.email] || 0) + 1;
   });
+  var expiring = yetkiBitenler_();
   var all = {};
-  Object.keys(calls).concat(Object.keys(stale)).forEach(function (e) { all[e] = true; });
+  Object.keys(calls).concat(Object.keys(stale)).concat(Object.keys(expiring)).forEach(function (e) { all[e] = true; });
   Object.keys(all).forEach(function (email) {
     var parts = [];
+    var ex = expiring[email];
+    if (ex) parts.push(ex.length === 1 ? ex[0].id + ' yetkisi ' + (ex[0].days === 0 ? 'bugün bitiyor' : ex[0].days + ' gün sonra bitiyor') : ex.length + ' ilanın yetkisi 15 gün içinde bitiyor (en yakını ' + ex[0].days + ' gün)');
     if (calls[email]) parts.push(calls[email] + ' müşteri araman gerekiyor');
     if (stale[email]) parts.push(stale[email] + ' ilanın teyit bekliyor');
     sendPush_([email], false, { title: 'Günaydın', body: parts.join(' · '), url: '/#/bugun', tag: 'digest' });
   });
+}
+
+// Mal sahibi yetki belgesi 15 gün içinde biten aktif ilanlar → { danışman e-postası: [{ id, days }] } (en yakını başta).
+// Danışmanı bulunamayan ilan yöneticilere düşer. Sabah özetine eklenir; ayrı bildirim gönderilmez.
+function yetkiBitenler_() {
+  var out = {};
+  var owners = readSheet_('Mal Sahipleri');
+  if (!owners.length) return out;
+  var today = today_();
+  var byTitle = {};
+  readRows_(listingSheet_()).forEach(function (p) { byTitle[String(p['İlan Başlığı'] || '').trim()] = p; });
+  owners.forEach(function (o) {
+    var end = String(o['Yetki Bitiş'] || '').trim();
+    var m = end.match(/^(\d{4})-(\d{2})-(\d{2})/) || end.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    if (!m) return;
+    var iso = m[1].length === 4 ? m[1] + '-' + m[2] + '-' + m[3] : m[3] + '-' + m[2] + '-' + m[1];
+    var days = Math.round((new Date(iso + 'T12:00:00').getTime() - new Date(today + 'T12:00:00').getTime()) / 86400000);
+    if (days < 0 || days > 15) return;
+    var p = byTitle[String(o['İlan Başlığı'] || '').trim()];
+    if (!p || String(p['Durum'] || '').trim() !== 'Aktif') return;
+    var email = String(p['Ekleyen'] || '').trim().toLowerCase();
+    if (email.indexOf('@') < 0) {
+      var a = advisorByName_(p['Danışman Bilgileri']);
+      email = a ? a.email : '';
+    }
+    var to = email ? [email] : ADMIN_EMAILS;
+    to.forEach(function (e) { (out[e] = out[e] || []).push({ id: p['İlan No'] || p['İlan Başlığı'], days: days }); });
+  });
+  Object.keys(out).forEach(function (e) { out[e].sort(function (a, b) { return a.days - b.days; }); });
+  return out;
 }
 
 // Editörde bir kez çalıştırın: sabah özeti için günlük tetikleyiciyi kurar.

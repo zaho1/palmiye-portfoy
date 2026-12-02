@@ -4,6 +4,7 @@ import { Check, Copy, Download, ImageOff, MessageCircle, Share2, X } from 'lucid
 import type { Property } from '../types';
 import { customerShareText } from '../lib/sheets';
 import { MAX_SHARE_PHOTOS, canShareFiles, downloadFiles, loadShareFiles } from '../lib/sharePhotos';
+import { FOREIGN_HEADER, FOREIGN_SIGNATURE, SHARE_LANGS, foreignShareText, loadRates, type Rates, type ShareLang } from '../lib/shareLang';
 
 interface Props {
   items: Property[];
@@ -18,7 +19,11 @@ function photosOf(items: Property[]): string[] {
   return items.map((p) => p.images?.[0]).filter((u): u is string => !!u).slice(0, MAX_SHARE_PHOTOS);
 }
 
-export function shareTextFor(items: Property[], signature: string): string {
+export function shareTextFor(items: Property[], signature: string, lang: ShareLang = 'tr', rates?: Rates | null): string {
+  if (lang !== 'tr') {
+    if (items.length === 1) return `${foreignShareText(items[0], lang, rates)}\n${FOREIGN_SIGNATURE[lang]}`;
+    return [FOREIGN_HEADER[lang], ...items.map((p, i) => `${i + 1}) ${foreignShareText(p, lang, rates).trim()}`), FOREIGN_SIGNATURE[lang]].join('\n\n— — —\n\n');
+  }
   if (items.length === 1) return customerShareText(items[0], signature);
   return [
     'Palmiye Yatırım · Size uygun ilanlar',
@@ -33,7 +38,33 @@ export function shareTextFor(items: Property[], signature: string): string {
 // Ada/parsel, mal sahibi ve ofis içi bilgiler metne hiç girmez (customerShareText).
 export default function ShareListings({ items, signature, onClose, onShared }: Props) {
   const urls = useMemo(() => photosOf(items), [items]);
-  const text = useMemo(() => shareTextFor(items, signature), [items, signature]);
+  // Dil: son seçilen hatırlanır (yabancı müşterisi çok olan danışman her seferinde seçmesin)
+  const [lang, setLang] = useState<ShareLang>(() => {
+    try {
+      const v = localStorage.getItem('palmiye_share_lang');
+      return v === 'en' || v === 'ar' ? v : 'tr';
+    } catch {
+      return 'tr';
+    }
+  });
+  const chooseLang = (l: ShareLang) => {
+    setLang(l);
+    try {
+      localStorage.setItem('palmiye_share_lang', l);
+    } catch {
+      /* önemsiz */
+    }
+  };
+  const [rates, setRates] = useState<Rates | null>(null);
+  useEffect(() => {
+    if (lang === 'tr' || rates) return;
+    let live = true;
+    loadRates().then((r) => live && setRates(r));
+    return () => {
+      live = false;
+    };
+  }, [lang, rates]);
+  const text = useMemo(() => shareTextFor(items, signature, lang, rates), [items, signature, lang, rates]);
   const baseName = items.length === 1 ? `palmiye-${items[0].id}` : 'palmiye-ilanlar';
   const [files, setFiles] = useState<File[] | null>(urls.length ? null : []);
   const [progress, setProgress] = useState(0);
@@ -129,6 +160,27 @@ export default function ShareListings({ items, signature, onClose, onShared }: P
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-2 space-y-4">
+          <div>
+            <div className="flex h-11 rounded-xl bg-ground p-1" role="group" aria-label="Metin dili">
+              {SHARE_LANGS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => chooseLang(l.id)}
+                  aria-pressed={lang === l.id}
+                  className={`flex-1 rounded-lg text-[15px] transition-colors ${lang === l.id ? 'bg-raised text-ink font-medium' : 'text-muted'}`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            {lang !== 'tr' && (
+              <p className="text-[13px] text-faint mt-1.5">
+                Metin ilanın bilgilerinden {lang === 'en' ? 'İngilizce' : 'Arapça'} hazırlanır; telefon +90'lı, fiyatın yanında
+                {rates ? ` güncel TCMB kuruyla (${rates.date}) yaklaşık dolar/euro karşılığı` : ' (kur alınabilirse) dolar/euro karşılığı'} yazar. Türkçe açıklama çevrilmez.
+              </p>
+            )}
+          </div>
           {urls.length > 0 ? (
             <div>
               <p className="text-[14px] text-muted mb-2" aria-live="polite">
@@ -165,9 +217,9 @@ export default function ShareListings({ items, signature, onClose, onShared }: P
 
           <details className="rounded-xl bg-raised px-3 py-2">
             <summary className="text-[14px] text-muted min-h-9 flex items-center cursor-pointer">Gidecek metni gör</summary>
-            <pre className="mt-2 whitespace-pre-wrap font-sans text-[14px] text-ink leading-6">{text}</pre>
+            <pre dir="auto" className="mt-2 whitespace-pre-wrap font-sans text-[14px] text-ink leading-6">{text}</pre>
           </details>
-          <p className="text-[13px] text-faint">Ada/parsel, mal sahibi ve ofis içi notlar bu metinde yok.</p>
+          <p className="text-[13px] text-faint">Ada/parsel, mal sahibi ve ofis içi notlar hiçbir dilde metne girmez.</p>
           {note && <p role="alert" className="text-[14px] text-negative">{note}</p>}
         </div>
 

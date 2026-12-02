@@ -7,18 +7,17 @@ import { Sparkles, X } from 'lucide-react';
  * Uygulamayı ilk kez açan (tanıtımı henüz görmemiş) kişiye gösterilmez; ona tanıtım yeter.
  */
 
-const NOTE_KEY = 'palmiye_yenilik_2026-12-02';
+const NOTE_KEY = 'palmiye_yenilik_2026-12-02b';
 const ONBOARD_KEY = 'palmiye_onboarded_v1';
 
-const TITLE = 'Yenilikler: hızlı talep ve fotoğraflı gönderim';
+const TITLE = 'Yenilikler: yabancı müşteriye İngilizce ve Arapça gönderim';
 const POINTS: string[] = [
-  'Hızlı talep: Yeni talepte en üstteki "Hızlı yaz" kutusuna müşterinin mesajını yapıştır ya da klavyedeki mikrofonla söyle. Örn. "Ahmet Bey, Çiftlikköy\'de 3+1 satılık daire, 5 milyona kadar". Cins, bölge, oda, bütçe ve m² kendiliğinden dolar, sen sadece kontrol edip kaydet.',
-  'Yeni talep girilince ofisteki herkese bildirim gidiyor. İlanı o talebe uyan danışmana ayrıca "İlanın yeni bir talebe uyuyor" bildirimi geliyor.',
-  'Müşteriye gönder artık fotoğraflı: fotoğraflar hazırlanıyor, tek dokunuşla metinle birlikte WhatsApp\'a gidiyor. Göndermek istemediğin fotoğrafa dokunup çıkarabilirsin. Siteden gelen ilanlarda sitedeki ilan linki de ekleniyor.',
-  'Birden çok ilan seçip gönderdiğinde her ilanın kapak fotoğrafı da gidiyor.',
-  'Siteyle eşitleme artık 10 dakikada bir. Siteye girilen ilan en geç 10 dakika içinde burada.',
-  '"Satıldı" kaydında satışın uygulamadaki bir müşteri talebinden gelip gelmediği soruluyor. Talebi seçersen talep de kendiliğinden kapanıyor.',
-  'Müşterilerinin taleplerini girmeyi unutma: portföye uyan ilan girildiği anda haberin olur.',
+  'Müşteriye gönder\'de artık dil seçimi var: Türkçe, English, العربية. İngilizce ve Arapça metin ilanın bilgilerinden hazırlanıyor; fotoğraflar yine birlikte gidiyor.',
+  'Yabancı dildeki metinde fiyatın yanında güncel TCMB kuruyla yaklaşık dolar ve euro karşılığı yazıyor. Telefonun +90\'lı yazılıyor, müşteri tek dokunuşla WhatsApp\'tan yazabiliyor.',
+  'Son seçtiğin dil hatırlanıyor; yabancı müşterilerle çalışıyorsan her seferinde seçmene gerek yok.',
+  'İlan sayfasında "Gösterim planla": tarih ve saati seç, Google Takvim\'e ya da telefon takvimine ekle. İlan no, konum ve ilan linki takvime yazılıyor, 1 saat önce hatırlatıyor.',
+  'Mal sahibi yetki belgesinin bitmesine 15 gün kala sabah bildiriminde hatırlatma geliyor. İlan sayfasında da kaç gün kaldığı görünüyor.',
+  'Hızlı talep, fotoğraflı gönderim ve talep bildirimleri önceki güncellemedeki gibi devam ediyor.',
 ];
 
 const read = (key: string) => {
@@ -56,7 +55,7 @@ export default function WhatsNew() {
     <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center no-print" role="dialog" aria-modal="true" aria-label="Yenilikler">
       <div className="w-full sm:max-w-[520px] bg-ground sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 pt-4">
-          <p className="text-[13px] text-faint">Yeni sürüm · 2 Aralık</p>
+          <p className="text-[13px] text-faint">Yeni sürüm · 2 Aralık akşam</p>
           <button onClick={close} aria-label="Kapat" className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-ink">
             <X className="w-5 h-5" />
           </button>
