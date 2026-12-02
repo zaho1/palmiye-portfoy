@@ -1,11 +1,11 @@
 // Çevre bilgisi: verilen konuma en yakın deniz kıyısı, okul, market, eczane ve hastane (kuş uçuşu, metre).
 // Veri OpenStreetMap'ten (Overpass API). Sonuç 30 gün önbellekte tutulur; aynı konum tekrar sorulmaz.
 // Apps Script ilan başına bir kez çağırır ve sonucu Sheet'teki "Çevre" sütununa yazar.
+// Sıra önemli: bulut sunucusundan en güvenilir yanıt verenler başta (Aralık 2026 testine göre)
 const SERVERS = [
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
 ];
 const UA = 'PalmiyePortfoy/1.0 (+https://palmiye-portfoy.vercel.app; real estate listing nearby info)'; // başlıkta yalnızca ASCII olabilir
 
@@ -37,7 +37,7 @@ async function overpass(query, only) {
     try {
       const r = await fetch(url, {
         method: 'POST',
-        headers: { 'User-Agent': UA, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { 'User-Agent': UA, Accept: '*/*', 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'data=' + encodeURIComponent(query),
         signal: ctrl.signal,
       });

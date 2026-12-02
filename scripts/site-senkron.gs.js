@@ -58,8 +58,8 @@ var SNK_MIN_RATIO = 0.8;
 
 // Zamanlayıcının çağırdığı: gerekiyorsa tam, değilse hafif tarama
 function siteSenkron() {
-  // Çevre bilgisi eksik ilanlardan 2 tanesini doldur (yeni ilanlar birkaç dakika içinde tamamlanır)
-  try { if (typeof cevreDoldur_ === 'function') cevreDoldur_(2); } catch (e) { /* senkronu etkilemesin */ }
+  // Çevre bilgisi eksik bir ilanı doldur (yeni ilan 10 dakika içinde tamamlanır)
+  try { if (typeof cevreDoldur_ === 'function') cevreDoldur_(1, 40000); } catch (e) { /* senkronu etkilemesin */ }
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty('SNK_LAST_FULL_MS') || 0);
   var mins = (Date.now() - last) / 60000;

@@ -992,8 +992,10 @@ function morningDigest() {
 // ---------- Çevre bilgisi ----------
 // Konumu olan ve "Çevre" sütunu boş ilanlar için en yakın deniz/okul/market/eczane/hastane mesafesi
 // (kuş uçuşu) Vercel'deki /api/cevre'den (OpenStreetMap) alınır: "deniz:400|okul:650|...". Bulunamazsa "-".
-// Sırayla çağrılır (OpenStreetMap sunucusunu yormamak için). Site senkronu her çalıştığında 2 ilan doldurur.
-function cevreDoldur_(limit) {
+// Sırayla çağrılır (OpenStreetMap sunucusunu yormamak için); her ilan ~15 sn sürebilir.
+// Site senkronu her çalıştığında 1 ilan doldurur.
+function cevreDoldur_(limit, maxMs) {
+  var started = Date.now();
   var sh = listingSheet_();
   var map = headerMap_(sh, ['Çevre']);
   var last = sh.getLastRow();
@@ -1003,6 +1005,7 @@ function cevreDoldur_(limit) {
   var durum = map['Durum'] ? sh.getRange(2, map['Durum'], last - 1, 1).getDisplayValues() : null;
   var n = 0;
   for (var i = 0; i < konum.length && n < limit; i++) {
+    if (maxMs && Date.now() - started > maxMs) break;
     if (String(cevre[i][0]).trim()) continue;
     if (durum && String(durum[i][0]).trim() === 'Silindi') continue;
     var m = String(konum[i][0]).match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
@@ -1021,9 +1024,9 @@ function cevreDoldur_(limit) {
   }
   return n;
 }
-// Editörden elle: konumu olan tüm ilanların çevre bilgisini doldurur (her çalıştırmada en çok 40 ilan)
+// Editörden elle: konumu olan ilanların çevre bilgisini doldurur (her çalıştırmada ~4,5 dakika, kalanlar sonra)
 function cevreDoldur() {
-  var n = cevreDoldur_(40);
+  var n = cevreDoldur_(60, 270000);
   Logger.log(n + ' ilanın çevre bilgisi dolduruldu');
   return n;
 }
