@@ -660,8 +660,8 @@ function snkNotifyNew_(rows) {
         var n = counts[email];
         var t = titles[email];
         sendPush_([email], false, {
-          title: n > 1 ? n + ' talebine uyan yeni ilan' : 'Müşterine uyan yeni ilan',
-          body: t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
+          title: 'Müşterine uyan ilan',
+          body: (n > 1 ? n + ' talebine uyan yeni ilan: ' : '') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
           url: '/#/talepler',
           tag: 'match',
         });
@@ -669,12 +669,12 @@ function snkNotifyNew_(rows) {
     }
     var one = rows[0];
     sendPush_(null, true, rows.length === 1 ? {
-      title: 'Siteye yeni ilan girildi',
+      title: 'Yeni ilan (site)',
       body: [one['İlan Başlığı'], priceText(one), one['Danışman Bilgileri']].filter(Boolean).join(' · '),
       url: '/#/?filtre=yeni',
       tag: 'news-add',
     } : {
-      title: 'Siteden ' + rows.length + ' yeni ilan eklendi',
+      title: rows.length + ' yeni ilan (site)',
       body: rows.slice(0, 2).map(short).join(' · ') + (rows.length > 2 ? ' ve ' + (rows.length - 2) + ' ilan daha' : ''),
       url: '/#/?filtre=yeni',
       tag: 'news-add',
@@ -705,7 +705,7 @@ function snkNotifyDrops_(rows) {
       var p = parseInt(snkDigits_(o['Fiyat']) || '0', 10);
       Object.keys(c).forEach(function (email) {
         sendPush_([email], false, {
-          title: 'Müşterine uyan ilanın fiyatı düştü',
+          title: 'Fiyat düştü',
           body: String(o['İlan Başlığı']).slice(0, 60) + (p ? ' · ' + p.toLocaleString('tr-TR') + ' TL' : ''),
           url: '/#/talepler',
           tag: 'drop',

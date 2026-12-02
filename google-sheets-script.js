@@ -135,6 +135,29 @@ function appendObject_(sh, obj) {
   return r;
 }
 
+// Telefonda kalmış eski/yanlış yazılmış kendi adı ("Nunan efe aksoy") listedeki güncel adla değiştirilir.
+// Başka bir danışmanın adı ya da listede olmayan bir ad (ör. "Palmiye Yatırım") olduğu gibi kalır.
+function ownName_(g, name) {
+  name = String(name || '').trim();
+  if (!g.advisor) return name;
+  if (!name) return g.advisor.name;
+  if (advisorByName_(name)) return name;
+  var a = foldName_(name), b = foldName_(g.advisor.name);
+  return editDistance_(a, b) <= 3 ? g.advisor.name : name;
+}
+function editDistance_(a, b) {
+  var prev = [];
+  for (var j = 0; j <= b.length; j++) prev.push(j);
+  for (var i = 1; i <= a.length; i++) {
+    var cur = [i];
+    for (var k = 1; k <= b.length; k++) {
+      cur.push(Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + (a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1)));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 // Satırın "Ekleyen" (uygulamadan ekleyenin e-postası) değeri
 function addedByAt_(sh, map, row) {
   return map['Ekleyen'] ? String(sh.getRange(row, map['Ekleyen']).getDisplayValue()).trim() : '';
@@ -373,7 +396,7 @@ function fotoHatirlat() {
     }
     if (email) {
       sendPush_([email], false, {
-        title: 'İlanına fotoğraf ekle',
+        title: 'Fotoğraf hatırlatması',
         body: (r['İlan Başlığı'] || 'İlanın') + ' hâlâ fotoğrafsız. Fotoğraflı ilanlar çok daha fazla ilgi görür.',
         url: r['İlan No'] ? '/#/duzenle/' + encodeURIComponent(r['İlan No']) : '/#/benim',
         tag: 'photo-' + (r['İlan No'] || r._row),
@@ -759,8 +782,12 @@ function matchRecipients_(listing, excludeEmail) {
 // ---------- Bildirimler ----------
 
 // emails: ['a@b'] ya da null (herkes). news=true ise yalnızca "Ofis haberleri"ni açmış cihazlara.
+// Tüm bildirim başlıkları "Palmiye Portföy - <konu>" biçiminde; ayrıntı alt satırda (body)
+var PUSH_BRAND = 'Palmiye Portföy';
 function sendPush_(emails, news, msg, exclude) {
   if (!PUSH_URL || !PUSH_SECRET) return;
+  var t = String(msg.title || '').trim();
+  msg = Object.assign({}, msg, { title: t.indexOf(PUSH_BRAND) === 0 ? t : PUSH_BRAND + (t ? ' - ' + t : '') });
   try {
     var want = emails ? emails.map(function (e) { return String(e).toLowerCase(); }) : null;
     var subs = readSheet_('Bildirim Abonelikleri').filter(function (s) {
@@ -837,7 +864,7 @@ function haftalikOzet() {
     users + ' danışman kullandı · ' + active.length + ' aktif ilan',
   ].join(' · ');
   log_('sistem', 'Haftalık özet', '', body);
-  sendPush_(ADMIN_EMAILS, false, { title: 'Palmiye haftalık özet', body: body, url: '/#/ben', tag: 'weekly' });
+  sendPush_(ADMIN_EMAILS, false, { title: 'Haftalık özet', body: body, url: '/#/ben', tag: 'weekly' });
   return body;
 }
 // Bir kez çalıştırılır: her pazartesi ~09:00'da haftalık özeti gönderen zamanlayıcıyı kurar
@@ -856,7 +883,7 @@ function notifyNewRequest_(req, who) {
     var askerName = asker ? asker.name : String(req['Danışman'] || '');
     var budget = parsePrice_(req['En Çok Fiyat']);
     var what = [req['Tür'], req['Cins'], req['Bölge'], req['Oda Sayısı'], budget ? 'en çok ' + budget.toLocaleString('tr-TR') + ' TL' : '']
-      .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · ');
+      .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(', ');
     var owners = {};
     var matched = 0;
     readRows_(listingSheet_()).forEach(function (p) {
@@ -873,15 +900,15 @@ function notifyNewRequest_(req, who) {
     Object.keys(owners).forEach(function (email) {
       var t = owners[email];
       sendPush_([email], false, {
-        title: t.length > 1 ? t.length + ' ilanın yeni bir talebe uyuyor' : 'İlanın yeni bir talebe uyuyor',
-        body: (askerName ? askerName + ' müşteri arıyor: ' : '') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
+        title: 'İlanın talebe uyuyor',
+        body: (askerName ? askerName + ' müşteri arıyor (' + (what || 'talep') + '). ' : '') + (t.length > 1 ? t.length + ' ilanın uyuyor: ' : 'Uyan ilanın: ') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
         url: '/#/talepler',
         tag: 'req-match',
       });
     });
     sendPush_(null, true, {
-      title: 'Ofiste yeni müşteri talebi',
-      body: [what || 'Yeni talep', askerName, matched ? matched + ' ilan uyuyor' : 'uyan ilan yok'].filter(Boolean).join(' · '),
+      title: 'Yeni talep',
+      body: (askerName ? askerName + ': ' : '') + (what || 'ölçüt girilmedi') + '. ' + (matched ? 'Portföyde ' + matched + ' ilan uyuyor.' : 'Şu an uyan ilan yok.'),
       url: '/#/talepler',
       tag: 'news-request',
     }, who);
@@ -955,7 +982,7 @@ function morningDigest() {
     var parts = [];
     if (calls[email]) parts.push(calls[email] + ' müşteri araman gerekiyor');
     if (stale[email]) parts.push(stale[email] + ' ilanın teyit bekliyor');
-    sendPush_([email], false, { title: 'Günaydın, bugün için notların', body: parts.join(' · '), url: '/#/bugun', tag: 'digest' });
+    sendPush_([email], false, { title: 'Günaydın', body: parts.join(' · '), url: '/#/bugun', tag: 'digest' });
   });
 }
 
@@ -1094,6 +1121,7 @@ function doPost(e) {
       listing['Eklenme Tarihi'] = now_();
       listing['Son Güncelleme'] = now_();
       listing['Ekleyen'] = g.advisor ? g.advisor.email : who;
+      listing['Danışman Bilgileri'] = ownName_(g, listing['Danışman Bilgileri']);
       appendObject_(sh, listing);
       ilanNoAta_();
       if (data.owner && (data.owner['Mal Sahibi'] || data.owner['Telefon'])) {
@@ -1106,15 +1134,15 @@ function doPost(e) {
       var priceText = price ? price.toLocaleString('tr-TR') + ' TL' : '';
       sendPushEach_(matchRecipients_(listing, who), function (n) {
         return {
-          title: n > 1 ? n + ' talebine uyan yeni ilan' : 'Müşterine uyan yeni ilan',
-          body: [listing['İlan Başlığı'], priceText].filter(Boolean).join(' · '),
+          title: 'Müşterine uyan ilan',
+          body: (n > 1 ? n + ' talebine uyuyor: ' : '') + [listing['İlan Başlığı'], priceText].filter(Boolean).join(' · '),
           url: '/#/talepler',
           tag: 'match',
         };
       });
       var adder = advisorByEmail_(who);
       sendPush_(null, true, {
-        title: 'Ofiste yeni ilan',
+        title: 'Yeni ilan',
         body: [listing['İlan Başlığı'], priceText, adder ? adder.name : ''].filter(Boolean).join(' · '),
         url: '/#/?filtre=yeni',
         tag: 'news-add',
@@ -1160,7 +1188,7 @@ function doPost(e) {
             pl[String(h).trim()] = sh.getRange(row, i + 1).getDisplayValue();
           });
           sendPushEach_(matchRecipients_(pl, who), function () {
-            return { title: 'Müşterine uyan ilanın fiyatı düştü', body: data.title + ' · ' + parsePrice_(data.price).toLocaleString('tr-TR') + ' TL', url: '/#/talepler', tag: 'drop' };
+            return { title: 'Fiyat düştü', body: data.title + ' · ' + parsePrice_(data.price).toLocaleString('tr-TR') + ' TL', url: '/#/talepler', tag: 'drop' };
           });
         }
       }
@@ -1183,7 +1211,7 @@ function doPost(e) {
         log_(who, 'Satıldı / kiralandı', data.title, (s.price || '') + (s.broughtBy ? ' · ' + s.broughtBy : ''));
         var seller = advisorByEmail_(who);
         sendPush_(null, true, {
-          title: 'Ofiste satış',
+          title: 'Satış',
           body: [data.title, seller ? seller.name : ''].filter(Boolean).join(' · '),
           url: '/#/bugun',
           tag: 'news-sale',
@@ -1334,6 +1362,8 @@ function doPost(e) {
 
     if (data.action === 'addRequest') {
       var req = data.request;
+      // Telefonda kalmış eski/yanlış ad talebi sahipsiz bırakmasın (bildirimler ada göre gider)
+      req['Danışman'] = ownName_(g, req['Danışman']);
       req['Tarih'] = now_();
       req['Durum'] = 'Açık';
       req['Talep No'] = 'T-' + new Date().getTime().toString(36).toUpperCase();
