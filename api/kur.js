@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     const EUR = pick(xml, 'EUR');
     const date = (xml.match(/Tarih="([^"]+)"/) || [])[1] || '';
     if (!USD || !EUR) return res.status(502).json({ error: 'Kur okunamadı' });
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, max-age=900, s-maxage=1800, stale-while-revalidate=3600');
     return res.status(200).json({ USD, EUR, date, source: 'TCMB' });
   } catch {
     return res.status(502).json({ error: 'Kur alınamadı' });

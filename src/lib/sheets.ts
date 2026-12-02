@@ -1,4 +1,5 @@
 import type { ActivityEntry, Comp, CustomerRequest, ListingStatus, OwnerInfo, ParcelFields, Property } from '../types';
+import { nearbyLine } from './nearby';
 
 const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxrz5C7MO9i1Xrer7fxclyAIV-UHNjJ1bCr99BkWaZ6fKmbi9FhUkpEHoSKZbFlP0kAUg/exec';
 
@@ -134,6 +135,7 @@ function rowToProperty(row: Record<string, string>, index: number): Property {
     agentPhone: row['Danışmanın Telefon Numarası'] || '',
     addedBy: (row['Ekleyen'] || '').trim().toLowerCase(),
     siteUrl: (row['Site Linki'] || '').trim(),
+    nearby: (row['Çevre'] || '').trim(),
     whatsappUrl: row['WhatsApp Link'] || '',
     status: (row['Durum'] || 'Aktif') as ListingStatus,
     region: detectRegion(row),
@@ -712,6 +714,7 @@ export function customerShareText(p: Property, signature = 'Palmiye Yatırım') 
     [p.region !== 'Belirtilmemiş' ? `Yalova, ${p.region}` : 'Yalova', p.neighborhood].filter(Boolean).join(' · '),
     facts.join(' · '),
     p.features.length ? p.features.join(', ') : '',
+    nearbyLine(p.nearby, 'tr'),
     `Fiyat: ${formatPrice(p.price)}${isRent(p) ? ' / ay' : ''}`,
     '',
     `Bilgi için: ${p.agentName}${p.agentPhone ? ` · ${formatPhone(p.agentPhone)}` : ''}`,
@@ -719,7 +722,7 @@ export function customerShareText(p: Property, signature = 'Palmiye Yatırım') 
     p.siteUrl ? `Tüm fotoğraflar ve detaylar: ${p.siteUrl}` : '',
     signature,
   ];
-  return lines.filter((l, i) => l !== '' || i === 5).join('\n');
+  return lines.filter((l, i) => l !== '' || i === 6).join('\n');
 }
 
 /* ---------- Görsel küçültme ---------- */

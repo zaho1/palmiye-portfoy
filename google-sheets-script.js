@@ -989,6 +989,48 @@ function morningDigest() {
   });
 }
 
+// ---------- Çevre bilgisi ----------
+// Konumu olan ve "Çevre" sütunu boş ilanlar için en yakın deniz/okul/market/eczane/hastane mesafesi
+// (kuş uçuşu) Vercel'deki /api/cevre'den (OpenStreetMap) alınır: "deniz:400|okul:650|...". Bulunamazsa "-".
+// Sırayla çağrılır (OpenStreetMap sunucusunu yormamak için); her ilan ~15 sn sürebilir.
+// Site senkronu her çalıştığında en çok 2 ilan doldurur.
+function cevreDoldur_(limit, maxMs) {
+  var started = Date.now();
+  var sh = listingSheet_();
+  var map = headerMap_(sh, ['Çevre']);
+  var last = sh.getLastRow();
+  if (!map['Konum'] || last < 2) return 0;
+  var konum = sh.getRange(2, map['Konum'], last - 1, 1).getDisplayValues();
+  var cevre = sh.getRange(2, map['Çevre'], last - 1, 1).getDisplayValues();
+  var durum = map['Durum'] ? sh.getRange(2, map['Durum'], last - 1, 1).getDisplayValues() : null;
+  var n = 0;
+  for (var i = 0; i < konum.length && n < limit; i++) {
+    if (maxMs && Date.now() - started > maxMs) break;
+    if (String(cevre[i][0]).trim()) continue;
+    if (durum && String(durum[i][0]).trim() === 'Silindi') continue;
+    var m = String(konum[i][0]).match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    if (!m) continue;
+    var r;
+    try {
+      r = UrlFetchApp.fetch(SITE_URL + '/api/cevre?lat=' + m[1] + '&lng=' + m[2], { muteHttpExceptions: true });
+    } catch (e) {
+      break; // ağ sorunu: bir sonraki çalıştırmada devam eder
+    }
+    if (r.getResponseCode() !== 200) break;
+    var j = {};
+    try { j = JSON.parse(r.getContentText()); } catch (e) { continue; }
+    sh.getRange(i + 2, map['Çevre']).setNumberFormat('@').setValue(j.raw || '-');
+    n++;
+  }
+  return n;
+}
+// Editörden elle: konumu olan ilanların çevre bilgisini doldurur (her çalıştırmada ~4,5 dakika, kalanlar sonra)
+function cevreDoldur() {
+  var n = cevreDoldur_(60, 270000);
+  Logger.log(n + ' ilanın çevre bilgisi dolduruldu');
+  return n;
+}
+
 // Mal sahibi yetki belgesi 15 gün içinde biten aktif ilanlar → { danışman e-postası: [{ id, days }] } (en yakını başta).
 // Danışmanı bulunamayan ilan yöneticilere düşer. Sabah özetine eklenir; ayrı bildirim gönderilmez.
 function yetkiBitenler_() {
@@ -1185,7 +1227,7 @@ function doPost(e) {
 
     if (['updateStatus', 'touch', 'updatePrice', 'recordSale', 'setLocation'].indexOf(data.action) !== -1) {
       sh = listingSheet_();
-      map = headerMap_(sh, ['Durum', 'Son Güncelleme', 'Eski Fiyat', 'Konum']);
+      map = headerMap_(sh, ['Durum', 'Son Güncelleme', 'Eski Fiyat', 'Konum', 'Çevre']);
       row = findRowByTitle_(sh, map, data.title);
       if (row < 0) return json_({ success: false, message: 'İlan bulunamadı' });
 
@@ -1204,7 +1246,8 @@ function doPost(e) {
         log_(who, 'Durum: ' + data.status, data.title, '');
       }
       if (data.action === 'setLocation') {
-        setCells_(sh, row, map, { 'Konum': data.location });
+        // Konum değişince çevre bilgisi yeniden hesaplansın (site senkronu ile birkaç dakika içinde dolar)
+        setCells_(sh, row, map, { 'Konum': data.location, 'Çevre': '' });
         log_(who, 'Konum işaretlendi', data.title, data.location);
       }
       if (data.action === 'touch') {

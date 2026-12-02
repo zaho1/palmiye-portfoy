@@ -7,17 +7,17 @@ import { Sparkles, X } from 'lucide-react';
  * Uygulamayı ilk kez açan (tanıtımı henüz görmemiş) kişiye gösterilmez; ona tanıtım yeter.
  */
 
-const NOTE_KEY = 'palmiye_yenilik_2026-12-02b';
+const NOTE_KEY = 'palmiye_yenilik_2026-12-02c';
 const ONBOARD_KEY = 'palmiye_onboarded_v1';
 
-const TITLE = 'Yenilikler: yabancı müşteriye İngilizce ve Arapça gönderim';
+const TITLE = 'Yenilikler: yabancı dilde gönderim, döviz ve çevre bilgisi';
 const POINTS: string[] = [
-  'Müşteriye gönder\'de artık dil seçimi var: Türkçe, English, العربية. İngilizce ve Arapça metin ilanın bilgilerinden hazırlanıyor; fotoğraflar yine birlikte gidiyor.',
-  'Yabancı dildeki metinde fiyatın yanında güncel TCMB kuruyla yaklaşık dolar ve euro karşılığı yazıyor. Telefonun +90\'lı yazılıyor, müşteri tek dokunuşla WhatsApp\'tan yazabiliyor.',
-  'Son seçtiğin dil hatırlanıyor; yabancı müşterilerle çalışıyorsan her seferinde seçmene gerek yok.',
-  'İlan sayfasında "Gösterim planla": tarih ve saati seç, Google Takvim\'e ya da telefon takvimine ekle. İlan no, konum ve ilan linki takvime yazılıyor, 1 saat önce hatırlatıyor.',
-  'Mal sahibi yetki belgesinin bitmesine 15 gün kala sabah bildiriminde hatırlatma geliyor. İlan sayfasında da kaç gün kaldığı görünüyor.',
-  'Hızlı talep, fotoğraflı gönderim ve talep bildirimleri önceki güncellemedeki gibi devam ediyor.',
+  'Müşteriye gönder\'de dil seçimi: Türkçe, English, العربية. Yabancı dildeki metin ilanın bilgilerinden hazırlanıyor, fotoğraflar yine birlikte gidiyor. Son seçtiğin dil hatırlanıyor.',
+  'Yabancı dildeki metinde fiyatın yanında güncel TCMB kuruyla yaklaşık dolar ve euro karşılığı yazıyor; telefonun +90\'lı, WhatsApp linkiyle gidiyor.',
+  'İlan sayfasında fiyatın altında güncel kurla dolar ve euro karşılığı görünüyor. Kur her gün TCMB\'den otomatik alınıyor.',
+  'Yakın çevre: konumu işaretli ilanlarda denize, okula, markete, eczaneye ve hastaneye kuş uçuşu mesafe kendiliğinden hesaplanıyor. İlan sayfasında ve müşteriye giden metinde (3 dilde) görünüyor. Konumu olmayan ilanda "Konum"dan işaretlemen yeterli.',
+  'İlan sayfasında "Gösterim planla": tarih ve saati seç, Google Takvim\'e ya da telefon takvimine ekle; 1 saat önce hatırlatıyor.',
+  'Mal sahibi yetki belgesinin bitmesine 15 gün kala sabah bildiriminde hatırlatma geliyor; ilan sayfasında kaç gün kaldığı görünüyor.',
 ];
 
 const read = (key: string) => {
@@ -55,7 +55,7 @@ export default function WhatsNew() {
     <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center no-print" role="dialog" aria-modal="true" aria-label="Yenilikler">
       <div className="w-full sm:max-w-[520px] bg-ground sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 pt-4">
-          <p className="text-[13px] text-faint">Yeni sürüm · 2 Aralık akşam</p>
+          <p className="text-[13px] text-faint">Yeni sürüm · 2 Aralık</p>
           <button onClick={close} aria-label="Kapat" className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-ink">
             <X className="w-5 h-5" />
           </button>

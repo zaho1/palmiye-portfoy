@@ -58,6 +58,8 @@ var SNK_MIN_RATIO = 0.8;
 
 // Zamanlayıcının çağırdığı: gerekiyorsa tam, değilse hafif tarama
 function siteSenkron() {
+  // Çevre bilgisi eksik en çok 2 ilanı doldur (yeni ilan 10 dakika içinde tamamlanır; eksik yoksa hiçbir şey yapmaz)
+  try { if (typeof cevreDoldur_ === 'function') cevreDoldur_(2, 45000); } catch (e) { /* senkronu etkilemesin */ }
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty('SNK_LAST_FULL_MS') || 0);
   var mins = (Date.now() - last) / 60000;
