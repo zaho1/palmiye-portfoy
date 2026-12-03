@@ -807,8 +807,15 @@ function sendPush_(emails, news, msg, exclude) {
       muteHttpExceptions: true,
     });
     var out = JSON.parse(res.getContentText());
-    (out.gone || []).forEach(removeSub_);
-    if (out.failed || (out.gone && out.gone.length) || out.error) log_('sistem', 'Bildirim gönderilemedi', '', String(res.getResponseCode() + ' ' + (out.error || JSON.stringify(out.problems || []))).slice(0, 200));
+    var gone = out.gone || [];
+    gone.forEach(removeSub_);
+    if (out.error || out.failed) {
+      log_('sistem', 'Bildirim gönderilemedi', msg.title, String((out.sent || 0) + ' cihaza gitti, ' + (out.failed || 0) + ' cihaza gitmedi. ' + res.getResponseCode() + ' ' + (out.error || JSON.stringify(out.problems || []))).slice(0, 200));
+    } else if (gone.length) {
+      // Telefonda bildirim izni kapanmış / uygulama silinmiş eski kayıt: hata değil, kayıt temizlendi
+      var who = subs.filter(function (s) { return gone.indexOf(s['Endpoint']) >= 0; }).map(function (s) { return s['E-posta']; });
+      log_('sistem', 'Eski bildirim kaydı silindi', msg.title, String(who.join(', ') + ' · diğer ' + (out.sent || 0) + ' cihaza gönderildi').slice(0, 200));
+    }
   } catch (e) {
     log_('sistem', 'Bildirim hatası', '', String(e).slice(0, 200));
   }
