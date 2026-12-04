@@ -755,7 +755,9 @@ function requestMatches_(req, p) {
   if (String(p['Durum'] || 'Aktif') !== 'Aktif' || req['Durum'] !== 'Açık') return false;
   var cat = lowerTr_(p['Kategori']);
   if (req['Tür'] && cat.indexOf(lowerTr_(req['Tür'])) < 0) return false;
-  if (req['Cins'] && lowerTr_(kindOf_(p['Kategori'])) !== lowerTr_(req['Cins'])) return false;
+  // Cins boşsa nottan tahmin edilir ("altında dükkan olan satılık bina" → Bina)
+  var kind = req['Cins'] || kindFromText_(req['Not']);
+  if (kind && !kindMatches_(p, kind)) return false;
   if (req['Bölge'] && lowerTr_(p['Bölge']) !== lowerTr_(req['Bölge'])) return false;
   var rr = String(req['Oda Sayısı'] || '').replace(/\s/g, '');
   var pr = String(p['Oda Sayısı'] || '').replace(/\s/g, '');
@@ -765,6 +767,26 @@ function requestMatches_(req, p) {
   var min = parseSize_(req['En Az m²']);
   if (min && parseSize_(p['m²']) < min) return false;
   return true;
+}
+
+// src/lib/quickRequest.ts KIND_RULES ile aynı (sıra önemli)
+var KIND_RULES_ = [
+  ['Bina', /\b(bina|binasi|komple apartman|butun apartman|apartman binasi)\b|\bapartman\b(?!.*\bdaire)/],
+  ['Daire', /\b(daire|apartman|rezidans|residence|stud?yo)\b/],
+  ['Dükkan / İşyeri', /\b(dukkan|isyeri|is yeri|magaza|ofis|depo|imalathane|hangar|plaza)\b/],
+  ['Villa / Müstakil', /\b(villa|mustakil|dubleks|tripleks|yazlik|ciftlik evi|bahceli ev)\b/],
+  ['Arsa', /\b(arsa|parsel|imarli)\b/],
+  ['Tarla / Bahçe', /\b(tarla|zeytinlik|arazi|bag|meyve bahcesi)\b/],
+];
+function kindFromText_(text) {
+  var f = ' ' + foldName_(text).replace(/bahce kati/g, 'daire') + ' ';
+  for (var i = 0; i < KIND_RULES_.length; i++) if (KIND_RULES_[i][1].test(f)) return KIND_RULES_[i][0];
+  return '';
+}
+function kindMatches_(p, kind) {
+  if (lowerTr_(kindOf_(p['Kategori'])) === lowerTr_(kind)) return true;
+  if (kind === 'Bina') { var t = foldName_(p['İlan Başlığı']); return /\b(bina|binasi|apartman)\b/.test(t) && !/\bdaire/.test(t); }
+  return false;
 }
 
 // Bir ilana uyan açık talepleri açan danışmanların e-postaları (adet ile)
@@ -1462,6 +1484,8 @@ function doPost(e) {
       req['Danışman'] = ownName_(g, req['Danışman']);
       req['Tarih'] = now_();
       req['Durum'] = 'Açık';
+      // Cins seçilmemişse nottan doldurulur ("altında dükkan olan satılık bina" → Bina)
+      if (!String(req['Cins'] || '').trim()) req['Cins'] = kindFromText_(req['Not']);
       req['Talep No'] = 'T-' + new Date().getTime().toString(36).toUpperCase();
       appendObject_(sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']), req);
       log_(who, 'Müşteri talebi eklendi', '', req['Talep No']);

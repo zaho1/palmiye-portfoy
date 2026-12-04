@@ -15,7 +15,7 @@ interface Props {
   onDone: () => void;
 }
 
-const KINDS = ['Daire', 'Villa / Müstakil', 'Arsa', 'Tarla / Bahçe', 'Dükkan / İşyeri'];
+const KINDS = ['Daire', 'Villa / Müstakil', 'Arsa', 'Tarla / Bahçe', 'Dükkan / İşyeri', 'Bina'];
 const ROOMS = ['1+1', '2+1', '3+1', '4+1', '5+1'];
 const LAND = ['Arsa', 'Tarla / Bahçe'];
 
