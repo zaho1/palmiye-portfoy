@@ -88,6 +88,7 @@ export interface CustomerRequest {
   id: string;
   createdAt: Date | null;
   status: 'Açık' | 'Kapandı';
+  closedAt?: Date | null;
   agentName: string;
   deal: string;
   kind: string;

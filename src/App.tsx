@@ -119,7 +119,18 @@ export default function App() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [allRequests, setRequests] = useState<CustomerRequest[]>([]);
   // Kapanan talepleri yalnızca yönetici hesapları görür
-  const requests = useMemo(() => (isAdmin(currentUser) ? allRequests : allRequests.filter((r) => r.status !== 'Kapandı')), [allRequests, currentUser]);
+  // Kapananları sunucu süzer: yönetici hepsini, diğerleri en son kapanan 3 talebi alır
+  const requests = useMemo(() => {
+    if (isAdmin(currentUser)) return allRequests;
+    const keep = new Set(
+      allRequests
+        .filter((r) => r.status === 'Kapandı')
+        .sort((a, b) => (b.closedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? a.createdAt?.getTime() ?? 0))
+        .slice(0, 3)
+        .map((r) => r.id),
+    );
+    return allRequests.filter((r) => r.status !== 'Kapandı' || keep.has(r.id));
+  }, [allRequests, currentUser]);
   // Rehberde adı olmayan (ör. sitede danışman yazmayan) aktif ilanlar
   const unassignedCount = useMemo(() => {
     const names = new Set(directory.map((u) => u.name.toLocaleLowerCase('tr').trim()));
@@ -475,7 +486,7 @@ export default function App() {
 
   const finishRequest = useCallback(
     (r: CustomerRequest) => {
-      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'Kapandı' } : x)));
+      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'Kapandı', closedAt: new Date() } : x)));
       setToast({ message: 'Talep kapatıldı.' });
       write(() => closeRequest(r.id), () => setRequests((prev) => prev.map((x) => (x.id === r.id ? r : x))), 'Talep');
     },
@@ -484,7 +495,7 @@ export default function App() {
 
   const restoreRequest = useCallback(
     (r: CustomerRequest) => {
-      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'Açık' } : x)));
+      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'Açık', closedAt: null } : x)));
       setToast({ message: 'Talep yeniden açıldı.' });
       write(() => reopenRequest(r.id), () => setRequests((prev) => prev.map((x) => (x.id === r.id ? r : x))), 'Talep');
     },
@@ -551,7 +562,7 @@ export default function App() {
           onLogout={handleLogout}
           onCreateRequest={createRequest}
           onCloseRequest={finishRequest}
-          onReopenRequest={isAdmin(currentUser) ? restoreRequest : undefined}
+          onReopenRequest={restoreRequest}
           onFollowUp={saveFollowUp}
           onClearFeed={isAdmin(currentUser) ? clearFeed : undefined}
           onListingSaved={handleListingSaved}
@@ -668,7 +679,7 @@ export default function App() {
               onSaved={handleListingSaved}
             />
           ) : route.name === 'requests' ? (
-            <Requests requests={requests} properties={properties} defaultAgentName={userName} currentUser={currentUser} ready={v2Ready} onCreate={createRequest} onClose={finishRequest} />
+            <Requests requests={requests} properties={properties} defaultAgentName={userName} currentUser={currentUser} ready={v2Ready} onCreate={createRequest} onClose={finishRequest} onReopen={restoreRequest} />
           ) : route.name === 'map' ? (
             <Maps properties={properties} />
           ) : route.name === 'settings' ? (

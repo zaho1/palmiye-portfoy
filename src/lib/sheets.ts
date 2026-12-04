@@ -300,6 +300,7 @@ export async function fetchRequests(): Promise<CustomerRequest[]> {
     id: r['Talep No'] || '',
     createdAt: parseDate(r['Tarih']),
     status: r['Durum'] === 'Kapandı' ? 'Kapandı' : 'Açık',
+    closedAt: parseDate(r['Kapanma Tarihi'] || ''),
     agentName: r['Danışman'] || '',
     deal: r['Tür'] || '',
     kind: r['Cins'] || '',

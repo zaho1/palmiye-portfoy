@@ -48,7 +48,7 @@ export interface MobileAppProps {
   onLogout: () => void;
   onCreateRequest: (r: NewRequest) => void;
   onCloseRequest: (r: CustomerRequest) => void;
-  onReopenRequest?: (r: CustomerRequest) => void; // yalnızca yöneticide dolu
+  onReopenRequest: (r: CustomerRequest) => void;
   onFollowUp: (r: CustomerRequest, f: RequestFollowUp) => void;
   onClearFeed?: () => void; // yalnızca yöneticide dolu
   onListingSaved: (l: NewListing) => void;

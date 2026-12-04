@@ -15,12 +15,13 @@ interface Props {
   ready: boolean;
   onCreate: (r: NewRequest) => void;
   onClose: (r: CustomerRequest) => void;
+  onReopen: (r: CustomerRequest) => void;
 }
 
 const KINDS = ['Daire', 'Villa / Müstakil', 'Arsa', 'Tarla / Bahçe', 'Dükkan / İşyeri'];
 const ROOMS = ['1+1', '2+1', '3+1', '4+1', '5+1'];
 
-export default function Requests({ requests, properties, defaultAgentName, currentUser, ready, onCreate, onClose }: Props) {
+export default function Requests({ requests, properties, defaultAgentName, currentUser, ready, onCreate, onClose, onReopen }: Props) {
   const empty: NewRequest = { agentName: defaultAgentName, deal: 'Satılık', kind: '', region: '', rooms: '', maxPrice: '', minSize: '', note: '' };
   const [form, setForm] = useState<NewRequest>(empty);
   const [showClosed, setShowClosed] = useState(false);
@@ -55,7 +56,9 @@ export default function Requests({ requests, properties, defaultAgentName, curre
         .sort((a, b) => b.matches.length - a.matches.length),
     [requests, properties],
   );
-  const closed = requests.filter((r) => r.status === 'Kapandı');
+  const closed = requests
+    .filter((r) => r.status === 'Kapandı')
+    .sort((a, b) => (b.closedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? a.createdAt?.getTime() ?? 0));
   // Formdaki talebe şu an uyan ilan sayısı: talebi kaydetmeden önce görülür
   const preview = useMemo(
     () =>
@@ -202,7 +205,12 @@ export default function Requests({ requests, properties, defaultAgentName, curre
               {showClosed && (
                 <ul className="mt-2 text-sm text-muted">
                   {closed.map((r) => (
-                    <li key={r.id} className="py-1.5 border-t border-rule">{[r.deal, r.kind, r.rooms, r.region].filter(Boolean).join(' · ')} · {r.agentName}</li>
+                    <li key={r.id} className="py-1.5 border-t border-rule flex items-center gap-3">
+                      <span className="flex-1 min-w-0">{[r.deal, r.kind, r.rooms, r.region].filter(Boolean).join(' · ')} · {r.agentName}</span>
+                      {canManageListing(r.agentName, defaultAgentName, currentUser) && (
+                        <button onClick={() => onReopen(r)} className="shrink-0 text-ink font-medium hover:underline">Yeniden aç</button>
+                      )}
+                    </li>
                   ))}
                 </ul>
               )}
