@@ -44,9 +44,11 @@ const REGION_WORDS: [string, string[]][] = [
   ],
 ];
 
+// Sıra önemli: "altında dükkanı olan bina" binadır, "altında dükkan olan daire" dairedir, "apartman dairesi" dairedir
 const KIND_RULES: [string, RegExp][] = [
-  ['Dükkan / İşyeri', /\b(dukkan|isyeri|is yeri|magaza|ofis|depo|imalathane|hangar|plaza)\b/],
+  ['Bina', /\b(bina|binasi|komple apartman|butun apartman|apartman binasi)\b|\bapartman\b(?!.*\bdaire)/],
   ['Daire', /\b(daire|apartman|rezidans|residence|stud?yo)\b/],
+  ['Dükkan / İşyeri', /\b(dukkan|isyeri|is yeri|magaza|ofis|depo|imalathane|hangar|plaza)\b/],
   ['Villa / Müstakil', /\b(villa|mustakil|dubleks|tripleks|yazlik|ciftlik evi|bahceli ev)\b/],
   ['Arsa', /\b(arsa|parsel|imarli)\b/],
   ['Tarla / Bahçe', /\b(tarla|zeytinlik|arazi|bag|meyve bahcesi)\b/],
@@ -91,6 +93,13 @@ function moneyValues(f: string): number[] {
     if (v >= 1000) out.push(v);
   }
   return out;
+}
+
+// Serbest metinden yalnızca cins (talepte cins boşsa nottan tahmin için)
+export function kindFromText(text: string): string {
+  const f = ' ' + foldTr(text || '').replace(/[’'`]/g, ' ').replace(/\s+/g, ' ').replace(/bahce kati/g, 'daire') + ' ';
+  for (const [kind, re] of KIND_RULES) if (re.test(f)) return kind;
+  return '';
 }
 
 export function parseQuickRequest(text: string): QuickRequest {
