@@ -17,7 +17,7 @@ interface Props {
   currentUser: string;
   ready: boolean;
   onClose: (r: CustomerRequest) => void;
-  onReopen?: (r: CustomerRequest) => void; // yalnızca yöneticide
+  onReopen: (r: CustomerRequest) => void; // talebin danışmanı veya yönetici
   onFollowUp: (r: CustomerRequest, f: RequestFollowUp) => void;
 }
 
@@ -46,7 +46,9 @@ export default function MobileRequests({ requests, properties, userName, current
         .sort((a, b) => Number(isDue(b.r.nextCall)) - Number(isDue(a.r.nextCall)) || b.matches.length - a.matches.length),
     [scoped, properties],
   );
-  const closed = scoped.filter((r) => r.status === 'Kapandı');
+  const closed = scoped
+    .filter((r) => r.status === 'Kapandı')
+    .sort((a, b) => (b.closedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? a.createdAt?.getTime() ?? 0));
   const withMatch = open.filter((o) => o.matches.length > 0).length;
 
   return (
@@ -137,7 +139,7 @@ export default function MobileRequests({ requests, properties, userName, current
                 {closed.map((r) => (
                   <li key={r.id} className="py-1.5 border-t border-rule flex items-center gap-3">
                     <span className="flex-1 min-w-0">{[title(r), r.agentName].filter(Boolean).join(' · ')}</span>
-                    {onReopen && (
+                    {canEdit(r) && (
                       <button onClick={() => onReopen(r)} className="min-h-11 shrink-0 text-[15px] font-medium text-ink">Yeniden aç</button>
                     )}
                   </li>

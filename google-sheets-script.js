@@ -824,11 +824,11 @@ function sendPush_(emails, news, msg, exclude) {
 // Talebi "Kapandı" yapar ve Hareketler'e yazar
 function closeRequestById_(id, who, why) {
   var sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
-  var map = headerMap_(sh, ['Talep No', 'Durum']);
+  var map = headerMap_(sh, ['Talep No', 'Durum', 'Kapanma Tarihi']);
   var ids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
   for (var j = 1; j < ids.length; j++) {
     if (String(ids[j][0]) === String(id)) {
-      setCells_(sh, j + 1, map, { 'Durum': 'Kapandı' });
+      setCells_(sh, j + 1, map, { 'Durum': 'Kapandı', 'Kapanma Tarihi': now_() });
       break;
     }
   }
@@ -1502,15 +1502,16 @@ function doPost(e) {
       return json_({ success: true });
     }
 
-    // Yönetici: yanlışlıkla kapanan talebi yeniden açar
+    // Kapanan talebi geri açma: talebin danışmanı veya yönetici
     if (data.action === 'reopenRequest') {
-      if (!(g.advisor && ADMIN_EMAILS.indexOf(g.advisor.email) !== -1)) return json_({ success: false, message: 'Yetkisiz' });
+      var rr = canManageRequest_(g, data.id);
+      if (!rr.ok) return json_({ success: false, message: rr.message });
       sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
-      map = headerMap_(sh, ['Talep No', 'Durum']);
+      map = headerMap_(sh, ['Talep No', 'Durum', 'Kapanma Tarihi']);
       var oids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
       for (var o = 1; o < oids.length; o++) {
         if (String(oids[o][0]) === String(data.id)) {
-          setCells_(sh, o + 1, map, { 'Durum': 'Açık' });
+          setCells_(sh, o + 1, map, { 'Durum': 'Açık', 'Kapanma Tarihi': '' });
           log_(who, 'Müşteri talebi yeniden açıldı', '', data.id);
           return json_({ success: true });
         }
@@ -1575,9 +1576,18 @@ function doGet(e) {
       return json_({ success: true, rows: lrows });
     }
     if (p.action === 'requests') {
-      // Kapanan talepleri yalnızca yönetici hesapları görür
+      // Kapanan talepler: yöneticiler hepsini; diğerleri kendi kapanan taleplerinin hepsini + genelde en son kapanan 3 talebi görür
       var canSeeClosed = !!g.advisor && ADMIN_EMAILS.indexOf(g.advisor.email) !== -1;
-      return json_({ success: true, rows: readSheet_('Talepler').filter(function (r) { return canSeeClosed || String(r['Durum'] || '').trim() !== 'Kapandı'; }) });
+      var allReq = readSheet_('Talepler');
+      if (canSeeClosed) return json_({ success: true, rows: allReq });
+      var isClosed = function (r) { return String(r['Durum'] || '').trim() === 'Kapandı'; };
+      var lastClosed = allReq.filter(isClosed)
+        .sort(function (a, b) { return String(b['Kapanma Tarihi'] || b['Tarih'] || '').localeCompare(String(a['Kapanma Tarihi'] || a['Tarih'] || '')); })
+        .slice(0, 3);
+      var meName = g.advisor ? foldName_(g.advisor.name) : '';
+      return json_({ success: true, rows: allReq.filter(function (r) {
+        return !isClosed(r) || lastClosed.indexOf(r) >= 0 || (!!meName && foldName_(r['Danışman']) === meName);
+      }) });
     }
     if (p.action === 'log') {
       // Yönetici "akışı sıfırla" dediyse o andan önceki hareketler uygulamada görünmez (Sheet'teki kayıt silinmez)
