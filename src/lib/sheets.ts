@@ -526,6 +526,7 @@ export const addRequest = (r: NewRequest) =>
     },
   });
 export const closeRequest = (id: string) => post({ action: 'closeRequest', id });
+export const reopenRequest = (id: string) => post({ action: 'reopenRequest', id });
 
 // Müşteri takibi: tarihler yyyy-MM-dd metni
 export interface RequestFollowUp {

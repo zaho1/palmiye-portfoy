@@ -835,6 +835,19 @@ function closeRequestById_(id, who, why) {
   log_(who, 'Müşteri talebi kapandı', '', id + (why ? ' (' + why + ')' : ''));
 }
 
+// Talebin danışmanı (yetki kontrolü için)
+function requestOwner_(id) {
+  var r = readSheet_('Talepler').filter(function (x) { return String(x['Talep No']) === String(id); })[0];
+  return r ? String(r['Danışman'] || '') : null;
+}
+// Talebi kapatma / görüşme yazma: talebin danışmanı veya yönetici
+function canManageRequest_(g, id) {
+  var owner = requestOwner_(id);
+  if (owner === null) return { ok: false, message: 'Talep bulunamadı.' };
+  var c = canManage_(g, owner, '');
+  return c.ok ? c : { ok: false, message: 'Bu talebi yalnızca danışmanı (' + (owner || 'atanmamış') + ') ve yöneticiler değiştirebilir.' };
+}
+
 // ---------- Haftalık özet (yöneticilere, pazartesi sabahı) ----------
 // Son 7 gün: yeni ilan (uygulamadan / siteden), yeni talep, talebe uyan ilan, satış (uygulamadan olanlar ayrı),
 // uygulamayı kullanan danışman sayısı. Bildirim olarak gider; aynı özet Hareketler'e de yazılır.
@@ -1483,12 +1496,32 @@ function doPost(e) {
     }
 
     if (data.action === 'closeRequest') {
+      var cr = canManageRequest_(g, data.id);
+      if (!cr.ok) return json_({ success: false, message: cr.message });
       closeRequestById_(data.id, who, '');
       return json_({ success: true });
     }
 
+    // Yönetici: yanlışlıkla kapanan talebi yeniden açar
+    if (data.action === 'reopenRequest') {
+      if (!(g.advisor && ADMIN_EMAILS.indexOf(g.advisor.email) !== -1)) return json_({ success: false, message: 'Yetkisiz' });
+      sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
+      map = headerMap_(sh, ['Talep No', 'Durum']);
+      var oids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
+      for (var o = 1; o < oids.length; o++) {
+        if (String(oids[o][0]) === String(data.id)) {
+          setCells_(sh, o + 1, map, { 'Durum': 'Açık' });
+          log_(who, 'Müşteri talebi yeniden açıldı', '', data.id);
+          return json_({ success: true });
+        }
+      }
+      return json_({ success: false, message: 'Talep bulunamadı.' });
+    }
+
     // Müşteri takibi: görüşme notu, son görüşme, bir sonraki arama tarihi
     if (data.action === 'updateRequest') {
+      var ur = canManageRequest_(g, data.id);
+      if (!ur.ok) return json_({ success: false, message: ur.message });
       sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
       map = headerMap_(sh, ['Talep No', 'Sonraki Arama', 'Son Görüşme', 'Görüşme Notu']);
       var rids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();

@@ -4,6 +4,7 @@ import type { CustomerRequest, Property } from '../../types';
 import { formatPrice, relativeDay, type RequestFollowUp } from '../../lib/sheets';
 import { TONE_CLASS, callLabel, isDue } from '../../lib/followup';
 import { matchesFor } from '../../lib/match';
+import { canManageListing } from '../../lib/admin';
 import { Thumb } from '../ui';
 import { Segmented, Sheet, btnBig, btnBigSecondary } from './controls';
 import { ChevronRightIcon } from './icons';
@@ -13,14 +14,18 @@ interface Props {
   requests: CustomerRequest[];
   properties: Property[];
   userName: string;
+  currentUser: string;
   ready: boolean;
   onClose: (r: CustomerRequest) => void;
+  onReopen?: (r: CustomerRequest) => void; // yalnızca yöneticide
   onFollowUp: (r: CustomerRequest, f: RequestFollowUp) => void;
 }
 
 const title = (r: CustomerRequest) => `${[r.deal, r.kind, r.rooms].filter(Boolean).join(' ')}${r.region ? `, ${r.region}` : ''}`;
 
-export default function MobileRequests({ requests, properties, userName, ready, onClose, onFollowUp }: Props) {
+export default function MobileRequests({ requests, properties, userName, currentUser, ready, onClose, onReopen, onFollowUp }: Props) {
+  // Görüşme yazma / kapatma: talebin danışmanı veya yönetici (sunucu da kontrol eder)
+  const canEdit = (r: CustomerRequest) => canManageListing(r.agentName, userName, currentUser);
   const [who, setWho] = useState('Hepsi');
   const [showClosed, setShowClosed] = useState(false);
   const [closing, setClosing] = useState<CustomerRequest | null>(null);
@@ -111,10 +116,12 @@ export default function MobileRequests({ requests, properties, userName, ready, 
               )}
               {matches.length > 12 && <p className="mt-2 text-[13px] text-faint">ve {matches.length - 12} ilan daha</p>}
 
-              <div className="mt-3 pt-1 border-t border-rule -mb-2 flex items-center gap-4">
-                <button onClick={() => setFollowing(r)} className="min-h-11 text-[15px] font-medium">Görüşme yaz</button>
-                <button onClick={() => setClosing(r)} className="min-h-11 text-[15px] text-muted underline underline-offset-2">Talebi kapat</button>
-              </div>
+              {canEdit(r) && (
+                <div className="mt-3 pt-1 border-t border-rule -mb-2 flex items-center gap-4">
+                  <button onClick={() => setFollowing(r)} className="min-h-11 text-[15px] font-medium">Görüşme yaz</button>
+                  <button onClick={() => setClosing(r)} className="min-h-11 text-[15px] text-muted underline underline-offset-2">Talebi kapat</button>
+                </div>
+              )}
             </article>
             );
           })
@@ -128,7 +135,12 @@ export default function MobileRequests({ requests, properties, userName, ready, 
             {showClosed && (
               <ul className="text-[15px] text-muted">
                 {closed.map((r) => (
-                  <li key={r.id} className="py-2.5 border-t border-rule">{[title(r), r.agentName].filter(Boolean).join(' · ')}</li>
+                  <li key={r.id} className="py-1.5 border-t border-rule flex items-center gap-3">
+                    <span className="flex-1 min-w-0">{[title(r), r.agentName].filter(Boolean).join(' · ')}</span>
+                    {onReopen && (
+                      <button onClick={() => onReopen(r)} className="min-h-11 shrink-0 text-[15px] font-medium text-ink">Yeniden aç</button>
+                    )}
+                  </li>
                 ))}
               </ul>
             )}
