@@ -16,6 +16,7 @@ import {
   formatPhone,
   phoneDigits,
   recordSale,
+  reopenRequest,
   setApiToken,
   setApiUser,
   setAuthFailureHandler,
@@ -481,6 +482,15 @@ export default function App() {
     [write],
   );
 
+  const restoreRequest = useCallback(
+    (r: CustomerRequest) => {
+      setRequests((prev) => prev.map((x) => (x.id === r.id ? { ...x, status: 'Açık' } : x)));
+      setToast({ message: 'Talep yeniden açıldı.' });
+      write(() => reopenRequest(r.id), () => setRequests((prev) => prev.map((x) => (x.id === r.id ? r : x))), 'Talep');
+    },
+    [write],
+  );
+
   // Yeni ilan Sheets'e gönderildikten sonra: listede hemen görünsün, cihazda "bekleyen" olarak tutulsun
   // İlan düzenlendi: ekranda hemen güncellenir, birkaç saniye sonra Sheet'ten gerçek veriyle eşitlenir
   const listingEdited = useCallback(
@@ -541,6 +551,7 @@ export default function App() {
           onLogout={handleLogout}
           onCreateRequest={createRequest}
           onCloseRequest={finishRequest}
+          onReopenRequest={isAdmin(currentUser) ? restoreRequest : undefined}
           onFollowUp={saveFollowUp}
           onClearFeed={isAdmin(currentUser) ? clearFeed : undefined}
           onListingSaved={handleListingSaved}
@@ -657,7 +668,7 @@ export default function App() {
               onSaved={handleListingSaved}
             />
           ) : route.name === 'requests' ? (
-            <Requests requests={requests} properties={properties} defaultAgentName={userName} ready={v2Ready} onCreate={createRequest} onClose={finishRequest} />
+            <Requests requests={requests} properties={properties} defaultAgentName={userName} currentUser={currentUser} ready={v2Ready} onCreate={createRequest} onClose={finishRequest} />
           ) : route.name === 'map' ? (
             <Maps properties={properties} />
           ) : route.name === 'settings' ? (

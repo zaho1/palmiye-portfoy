@@ -48,6 +48,7 @@ export interface MobileAppProps {
   onLogout: () => void;
   onCreateRequest: (r: NewRequest) => void;
   onCloseRequest: (r: CustomerRequest) => void;
+  onReopenRequest?: (r: CustomerRequest) => void; // yalnızca yöneticide dolu
   onFollowUp: (r: CustomerRequest, f: RequestFollowUp) => void;
   onClearFeed?: () => void; // yalnızca yöneticide dolu
   onListingSaved: (l: NewListing) => void;
@@ -212,7 +213,7 @@ export default function MobileApp(p: MobileAppProps) {
       </div>
 
       <div className={route.name === 'requests' ? '' : 'hidden'}>
-        <MobileRequests requests={p.requests} properties={p.properties} userName={p.userName} ready={p.v2Ready} onClose={p.onCloseRequest} onFollowUp={p.onFollowUp} />
+        <MobileRequests requests={p.requests} properties={p.properties} userName={p.userName} currentUser={p.currentUser} ready={p.v2Ready} onClose={p.onCloseRequest} onReopen={p.onReopenRequest} onFollowUp={p.onFollowUp} />
       </div>
 
       {route.name === 'mine' && (

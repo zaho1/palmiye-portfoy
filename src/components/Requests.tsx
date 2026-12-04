@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CustomerRequest, Property } from '../types';
 import { REGIONS, formatPrice, parseSize, relativeDay, type NewRequest } from '../lib/sheets';
 import { matchesFor } from '../lib/match';
+import { canManageListing } from '../lib/admin';
 import { parseQuickRequest, quickSummary } from '../lib/quickRequest';
 import { Thumb } from './ui';
 import { btnPrimary, btnSecondary } from './Dialog';
@@ -10,6 +11,7 @@ interface Props {
   requests: CustomerRequest[];
   properties: Property[];
   defaultAgentName: string;
+  currentUser: string | null;
   ready: boolean;
   onCreate: (r: NewRequest) => void;
   onClose: (r: CustomerRequest) => void;
@@ -18,7 +20,7 @@ interface Props {
 const KINDS = ['Daire', 'Villa / Müstakil', 'Arsa', 'Tarla / Bahçe', 'Dükkan / İşyeri'];
 const ROOMS = ['1+1', '2+1', '3+1', '4+1', '5+1'];
 
-export default function Requests({ requests, properties, defaultAgentName, ready, onCreate, onClose }: Props) {
+export default function Requests({ requests, properties, defaultAgentName, currentUser, ready, onCreate, onClose }: Props) {
   const empty: NewRequest = { agentName: defaultAgentName, deal: 'Satılık', kind: '', region: '', rooms: '', maxPrice: '', minSize: '', note: '' };
   const [form, setForm] = useState<NewRequest>(empty);
   const [showClosed, setShowClosed] = useState(false);
@@ -166,7 +168,9 @@ export default function Requests({ requests, properties, defaultAgentName, ready
                     <span className={`h-5 px-2 rounded-full text-xs font-medium flex items-center num ${matches.length ? 'bg-positive-bg text-positive' : 'bg-raised text-muted'}`}>
                       {matches.length} ilan uyuyor
                     </span>
-                    <button onClick={() => onClose(r)} className={btnSecondary}>Kapat</button>
+                    {canManageListing(r.agentName, defaultAgentName, currentUser) && (
+                      <button onClick={() => onClose(r)} className={btnSecondary}>Kapat</button>
+                    )}
                   </div>
                 </div>
                 {matches.length > 0 && (
