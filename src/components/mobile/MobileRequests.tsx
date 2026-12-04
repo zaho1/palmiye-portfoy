@@ -24,7 +24,7 @@ interface Props {
 const title = (r: CustomerRequest) => `${[r.deal, r.kind, r.rooms].filter(Boolean).join(' ')}${r.region ? `, ${r.region}` : ''}`;
 
 export default function MobileRequests({ requests, properties, userName, currentUser, ready, onClose, onReopen, onFollowUp }: Props) {
-  // Görüşme yazma / kapatma: talebin danışmanı veya yönetici (sunucu da kontrol eder)
+  // Kapatma / geri açma: talebin danışmanı veya yönetici (sunucu da kontrol eder). Görüşmeyi herkes yazabilir.
   const canEdit = (r: CustomerRequest) => canManageListing(r.agentName, userName, currentUser);
   const [who, setWho] = useState('Hepsi');
   const [showClosed, setShowClosed] = useState(false);
@@ -118,12 +118,12 @@ export default function MobileRequests({ requests, properties, userName, current
               )}
               {matches.length > 12 && <p className="mt-2 text-[13px] text-faint">ve {matches.length - 12} ilan daha</p>}
 
-              {canEdit(r) && (
-                <div className="mt-3 pt-1 border-t border-rule -mb-2 flex items-center gap-4">
-                  <button onClick={() => setFollowing(r)} className="min-h-11 text-[15px] font-medium">Görüşme yaz</button>
+              <div className="mt-3 pt-1 border-t border-rule -mb-2 flex items-center gap-4">
+                <button onClick={() => setFollowing(r)} className="min-h-11 text-[15px] font-medium">Görüşme yaz</button>
+                {canEdit(r) && (
                   <button onClick={() => setClosing(r)} className="min-h-11 text-[15px] text-muted underline underline-offset-2">Talebi kapat</button>
-                </div>
-              )}
+                )}
+              </div>
             </article>
             );
           })
