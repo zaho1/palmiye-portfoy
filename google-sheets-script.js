@@ -828,12 +828,13 @@ function matchRecipients_(listing, excludeEmail) {
 // ---------- Bildirimler ----------
 
 // emails: ['a@b'] ya da null (herkes). news=true ise yalnızca "Ofis haberleri"ni açmış cihazlara.
-// Tüm bildirim başlıkları "Palmiye Portföy - <konu>" biçiminde; ayrıntı alt satırda (body)
+// Bildirim başlığı: Android'de "Palmiye Portföy - <konu>", iPhone'da yalnızca "<konu>" (marka satırını iPhone ekliyor); ayrıntı alt satırda (body)
 var PUSH_BRAND = 'Palmiye Portföy';
 function sendPush_(emails, news, msg, exclude) {
   if (!PUSH_URL || !PUSH_SECRET) return;
-  var t = String(msg.title || '').trim();
-  msg = Object.assign({}, msg, { title: t.indexOf(PUSH_BRAND) === 0 ? t : PUSH_BRAND + (t ? ' - ' + t : '') });
+  // iPhone/Mac (Apple) bildirimlerine telefon zaten "Palmiye Portföy sitesinden" satırını ekliyor: orada marka tekrar yazılmaz
+  var t = String(msg.title || '').replace(new RegExp('^' + PUSH_BRAND + '\\s*-\\s*'), '').trim() || PUSH_BRAND;
+  var branded = t === PUSH_BRAND ? t : PUSH_BRAND + ' - ' + t;
   try {
     var want = emails ? emails.map(function (e) { return String(e).toLowerCase(); }) : null;
     var subs = readSheet_('Bildirim Abonelikleri').filter(function (s) {
@@ -844,7 +845,8 @@ function sendPush_(emails, news, msg, exclude) {
     });
     if (!subs.length) return;
     var messages = subs.map(function (s) {
-      return { endpoint: s['Endpoint'], p256dh: s['p256dh'], auth: s['auth'], payload: msg };
+      var apple = /push\.apple\.com/.test(String(s['Endpoint']));
+      return { endpoint: s['Endpoint'], p256dh: s['p256dh'], auth: s['auth'], payload: Object.assign({}, msg, { title: apple ? t : branded }) };
     });
     var res = UrlFetchApp.fetch(PUSH_URL, {
       method: 'post',
