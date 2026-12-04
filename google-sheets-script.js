@@ -840,7 +840,7 @@ function requestOwner_(id) {
   var r = readSheet_('Talepler').filter(function (x) { return String(x['Talep No']) === String(id); })[0];
   return r ? String(r['Danışman'] || '') : null;
 }
-// Talebi kapatma / görüşme yazma: talebin danışmanı veya yönetici
+// Talebi kapatma / geri açma: talebin danışmanı veya yönetici
 function canManageRequest_(g, id) {
   var owner = requestOwner_(id);
   if (owner === null) return { ok: false, message: 'Talep bulunamadı.' };
@@ -1520,9 +1520,8 @@ function doPost(e) {
     }
 
     // Müşteri takibi: görüşme notu, son görüşme, bir sonraki arama tarihi
+    // Görüşme notu: herkes herkesin talebine yazabilir (kapatma / geri açma ise yalnızca danışmanı ve yöneticiler)
     if (data.action === 'updateRequest') {
-      var ur = canManageRequest_(g, data.id);
-      if (!ur.ok) return json_({ success: false, message: ur.message });
       sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
       map = headerMap_(sh, ['Talep No', 'Sonraki Arama', 'Son Görüşme', 'Görüşme Notu']);
       var rids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
