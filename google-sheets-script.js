@@ -1576,7 +1576,7 @@ function doGet(e) {
       return json_({ success: true, rows: lrows });
     }
     if (p.action === 'requests') {
-      // Kapanan talepler: yöneticiler hepsini, diğerleri yalnızca en son kapanan 3 talebi görür
+      // Kapanan talepler: yöneticiler hepsini; diğerleri kendi kapanan taleplerinin hepsini + genelde en son kapanan 3 talebi görür
       var canSeeClosed = !!g.advisor && ADMIN_EMAILS.indexOf(g.advisor.email) !== -1;
       var allReq = readSheet_('Talepler');
       if (canSeeClosed) return json_({ success: true, rows: allReq });
@@ -1584,7 +1584,10 @@ function doGet(e) {
       var lastClosed = allReq.filter(isClosed)
         .sort(function (a, b) { return String(b['Kapanma Tarihi'] || b['Tarih'] || '').localeCompare(String(a['Kapanma Tarihi'] || a['Tarih'] || '')); })
         .slice(0, 3);
-      return json_({ success: true, rows: allReq.filter(function (r) { return !isClosed(r) || lastClosed.indexOf(r) >= 0; }) });
+      var meName = g.advisor ? foldName_(g.advisor.name) : '';
+      return json_({ success: true, rows: allReq.filter(function (r) {
+        return !isClosed(r) || lastClosed.indexOf(r) >= 0 || (!!meName && foldName_(r['Danışman']) === meName);
+      }) });
     }
     if (p.action === 'log') {
       // Yönetici "akışı sıfırla" dediyse o andan önceki hareketler uygulamada görünmez (Sheet'teki kayıt silinmez)

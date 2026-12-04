@@ -33,7 +33,7 @@ import {
 } from './lib/sheets';
 import { cleanActivity, forgetPatch, mergeProperties, rememberAdd, rememberDeletedNote, rememberPatch } from './lib/pending';
 import { matchesFor } from './lib/match';
-import { isAdmin, isHiddenPerson } from './lib/admin';
+import { foldName, isAdmin, isHiddenPerson } from './lib/admin';
 import { directoryStore, personOf, useDirectory } from './lib/people';
 import { parseHash, type Route } from './lib/route';
 import { clearOfflineData, isMobileViewport, useIsMobile } from './lib/pwa';
@@ -118,19 +118,6 @@ export default function App() {
   const directory = useDirectory();
   const [properties, setProperties] = useState<Property[]>([]);
   const [allRequests, setRequests] = useState<CustomerRequest[]>([]);
-  // Kapanan talepleri yalnızca yönetici hesapları görür
-  // Kapananları sunucu süzer: yönetici hepsini, diğerleri en son kapanan 3 talebi alır
-  const requests = useMemo(() => {
-    if (isAdmin(currentUser)) return allRequests;
-    const keep = new Set(
-      allRequests
-        .filter((r) => r.status === 'Kapandı')
-        .sort((a, b) => (b.closedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? a.createdAt?.getTime() ?? 0))
-        .slice(0, 3)
-        .map((r) => r.id),
-    );
-    return allRequests.filter((r) => r.status !== 'Kapandı' || keep.has(r.id));
-  }, [allRequests, currentUser]);
   // Rehberde adı olmayan (ör. sitede danışman yazmayan) aktif ilanlar
   const unassignedCount = useMemo(() => {
     const names = new Set(directory.map((u) => u.name.toLocaleLowerCase('tr').trim()));
@@ -177,6 +164,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [profileName, currentUser, directory],
   );
+  // Kapanan talepler (sunucu da süzer): yönetici hepsini; diğerleri kendi kapananlarının hepsini + genelde en son kapanan 3 talebi görür
+  const requests = useMemo(() => {
+    if (isAdmin(currentUser)) return allRequests;
+    const keep = new Set(
+      allRequests
+        .filter((r) => r.status === 'Kapandı')
+        .sort((a, b) => (b.closedAt?.getTime() ?? b.createdAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? a.createdAt?.getTime() ?? 0))
+        .slice(0, 3)
+        .map((r) => r.id),
+    );
+    const me = foldName(userName);
+    return allRequests.filter((r) => r.status !== 'Kapandı' || keep.has(r.id) || (!!me && foldName(r.agentName) === me));
+  }, [allRequests, currentUser, userName]);
 
   useEffect(() => {
     setApiUser(currentUser ?? '');
