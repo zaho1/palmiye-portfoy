@@ -396,8 +396,8 @@ function fotoHatirlat() {
     }
     if (email) {
       sendPush_([email], false, {
-        title: 'Fotoğraf hatırlatması',
-        body: (r['İlan Başlığı'] || 'İlanın') + ' hâlâ fotoğrafsız. Fotoğraflı ilanlar çok daha fazla ilgi görür.',
+        title: 'Fotoğraf Hatırlatması',
+        body: listingLine_(r, false) + ', fotoğraf eklenmedi',
         url: r['İlan No'] ? '/#/duzenle/' + encodeURIComponent(r['İlan No']) : '/#/benim',
         tag: 'photo-' + (r['İlan No'] || r._row),
       });
@@ -416,6 +416,30 @@ function fotoHatirlatmaKur() {
 
 function kindOf_(category) {
   return String(category || '').replace(/satılık|kiralık/gi, '').trim();
+}
+
+// ---------- Bildirim metinleri: hepsi "Kişi: Satılık daire, Merkez, 3+1, 4.500.000 TL" gibi sade tek satır ----------
+function kindShort_(kind) {
+  var k = lowerTr_(kind);
+  if (k.indexOf('villa') >= 0) return 'villa';
+  if (k.indexOf('dükkan') >= 0) return 'dükkan';
+  if (k.indexOf('tarla') >= 0) return 'tarla';
+  return k;
+}
+function listingLine_(p, withPrice) {
+  var cat = String(p['Kategori'] || '');
+  var kind = kindShort_(kindOf_(cat)) || 'ilan';
+  var price = parsePrice_(p['Fiyat']);
+  return [(/kiral/i.test(cat) ? 'Kiralık ' : 'Satılık ') + kind, p['Bölge'], p['Oda Sayısı'], withPrice && price ? price.toLocaleString('tr-TR') + ' TL' : '']
+    .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(', ');
+}
+function requestLine_(req) {
+  var kind = kindShort_(req['Cins']);
+  return [[req['Tür'], kind].filter(Boolean).join(' ') || 'Talep', req['Bölge'], req['Oda Sayısı']]
+    .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(', ');
+}
+function pushLine_(who, text) {
+  return (who ? who + ': ' : '') + text;
 }
 
 // ---------- Hesaplar ve oturum ----------
@@ -903,10 +927,10 @@ function haftalikOzet() {
     (newApp + newSite) + ' yeni ilan (' + newApp + ' uygulamadan)',
     newReqs.length + ' yeni talep' + (newReqs.length ? ', ' + matchedReqs + ' tanesine uyan ilan var' : ''),
     sales.length + ' satış' + (sales.length ? ' (' + appSales + ' uygulamadan)' : ''),
-    users + ' danışman kullandı · ' + active.length + ' aktif ilan',
-  ].join(' · ');
+    users + ' danışman kullandı, ' + active.length + ' aktif ilan',
+  ].join(', ');
   log_('sistem', 'Haftalık özet', '', body);
-  sendPush_(ADMIN_EMAILS, false, { title: 'Haftalık özet', body: body, url: '/#/ben', tag: 'weekly' });
+  sendPush_(ADMIN_EMAILS, false, { title: 'Haftalık Özet', body: body, url: '/#/ben', tag: 'weekly' });
   return body;
 }
 // Bir kez çalıştırılır: her pazartesi ~09:00'da haftalık özeti gönderen zamanlayıcıyı kurar
@@ -923,9 +947,6 @@ function notifyNewRequest_(req, who) {
   try {
     var asker = advisorByEmail_(who);
     var askerName = asker ? asker.name : String(req['Danışman'] || '');
-    var budget = parsePrice_(req['En Çok Fiyat']);
-    var what = [req['Tür'], req['Cins'], req['Bölge'], req['Oda Sayısı'], budget ? 'en çok ' + budget.toLocaleString('tr-TR') + ' TL' : '']
-      .map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(', ');
     var owners = {};
     var matched = 0;
     readRows_(listingSheet_()).forEach(function (p) {
@@ -939,18 +960,19 @@ function notifyNewRequest_(req, who) {
       if (!email || email === String(who).toLowerCase()) return;
       (owners[email] = owners[email] || []).push(String(p['İlan Başlığı'] || '').slice(0, 45));
     });
+    var line = requestLine_(req);
     Object.keys(owners).forEach(function (email) {
       var t = owners[email];
       sendPush_([email], false, {
-        title: 'İlanın talebe uyuyor',
-        body: (askerName ? askerName + ' müşteri arıyor (' + (what || 'talep') + '). ' : '') + (t.length > 1 ? t.length + ' ilanın uyuyor: ' : 'Uyan ilanın: ') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
+        title: 'İlanın Talebe Uyuyor',
+        body: pushLine_(askerName, line + ', ' + (t.length > 1 ? t.length + ' ilanın uyuyor' : 'ilanın uyuyor')),
         url: '/#/talepler',
         tag: 'req-match',
       });
     });
     sendPush_(null, true, {
-      title: 'Yeni talep',
-      body: (askerName ? askerName + ': ' : '') + (what || 'ölçüt girilmedi') + '. ' + (matched ? 'Portföyde ' + matched + ' ilan uyuyor.' : 'Şu an uyan ilan yok.'),
+      title: 'Yeni Müşteri Talebi',
+      body: pushLine_(askerName, line + ', ' + (matched ? matched + ' ilan uyuyor' : 'uyan ilan yok')),
       url: '/#/talepler',
       tag: 'news-request',
     }, who);
@@ -1027,7 +1049,7 @@ function morningDigest() {
     if (ex) parts.push(ex.length === 1 ? ex[0].id + ' yetkisi ' + (ex[0].days === 0 ? 'bugün bitiyor' : ex[0].days + ' gün sonra bitiyor') : ex.length + ' ilanın yetkisi 15 gün içinde bitiyor (en yakını ' + ex[0].days + ' gün)');
     if (calls[email]) parts.push(calls[email] + ' müşteri araman gerekiyor');
     if (stale[email]) parts.push(stale[email] + ' ilanın teyit bekliyor');
-    sendPush_([email], false, { title: 'Günaydın', body: parts.join(' · '), url: '/#/bugun', tag: 'digest' });
+    sendPush_([email], false, { title: 'Günaydın', body: parts.join(', '), url: '/#/bugun', tag: 'digest' });
   });
 }
 
@@ -1224,7 +1246,7 @@ function doPost(e) {
       return json_(subscribe_(g.advisor, data));
     }
     if (data.action === 'pushTest') {
-      sendPush_([who], false, { title: 'Bildirimler açık', body: 'Bu bir deneme bildirimidir. Müşterine uyan ilanlar burada görünecek.', url: '/#/bugun', tag: 'test' });
+      sendPush_([who], false, { title: 'Bildirimler Açık', body: 'Deneme bildirimi', url: '/#/bugun', tag: 'test' });
       return json_({ success: true });
     }
     if (data.action === 'pushUnsubscribe') {
@@ -1247,20 +1269,20 @@ function doPost(e) {
         appendObject_(sheet_('Mal Sahipleri', ['İlan Başlığı']), owner);
       }
       log_(who, 'İlan eklendi', listing['İlan Başlığı'], listing['Fiyat']);
-      var price = parsePrice_(listing['Fiyat']);
-      var priceText = price ? price.toLocaleString('tr-TR') + ' TL' : '';
+      var adder = advisorByEmail_(who);
+      var adderName = adder ? adder.name : String(listing['Danışman Bilgileri'] || '');
+      var lline = listingLine_(listing, true);
       sendPushEach_(matchRecipients_(listing, who), function (n) {
         return {
-          title: 'Müşterine uyan ilan',
-          body: (n > 1 ? n + ' talebine uyuyor: ' : '') + [listing['İlan Başlığı'], priceText].filter(Boolean).join(' · '),
+          title: 'Müşterine Uyan İlan',
+          body: pushLine_(adderName, lline + (n > 1 ? ', ' + n + ' talebine uyuyor' : '')),
           url: '/#/talepler',
           tag: 'match',
         };
       });
-      var adder = advisorByEmail_(who);
       sendPush_(null, true, {
-        title: 'Yeni ilan',
-        body: [listing['İlan Başlığı'], priceText, adder ? adder.name : ''].filter(Boolean).join(' · '),
+        title: 'Yeni İlan',
+        body: pushLine_(adderName, lline),
         url: '/#/?filtre=yeni',
         tag: 'news-add',
       }, who);
@@ -1306,7 +1328,7 @@ function doPost(e) {
             pl[String(h).trim()] = sh.getRange(row, i + 1).getDisplayValue();
           });
           sendPushEach_(matchRecipients_(pl, who), function () {
-            return { title: 'Fiyat düştü', body: data.title + ' · ' + parsePrice_(data.price).toLocaleString('tr-TR') + ' TL', url: '/#/talepler', tag: 'drop' };
+            return { title: 'Fiyat Düştü', body: pushLine_(pl['Danışman Bilgileri'], listingLine_(pl, true)), url: '/#/talepler', tag: 'drop' };
           });
         }
       }
@@ -1328,9 +1350,13 @@ function doPost(e) {
         if (s.requestId) closeRequestById_(s.requestId, who, 'satış: ' + data.title);
         log_(who, 'Satıldı / kiralandı', data.title, (s.price || '') + (s.broughtBy ? ' · ' + s.broughtBy : ''));
         var seller = advisorByEmail_(who);
+        var sl = {};
+        sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].forEach(function (h, i) {
+          sl[String(h).trim()] = sh.getRange(row, i + 1).getDisplayValue();
+        });
         sendPush_(null, true, {
-          title: 'Satış',
-          body: [data.title, seller ? seller.name : ''].filter(Boolean).join(' · '),
+          title: /kiral/i.test(sl['Kategori'] || '') ? 'Kiralandı' : 'Satıldı',
+          body: pushLine_(seller ? seller.name : '', listingLine_(sl, false)),
           url: '/#/bugun',
           tag: 'news-sale',
         }, who);

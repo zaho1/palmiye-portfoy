@@ -643,11 +643,6 @@ function snkLog_(action, title, detail) {
 function snkNotifyNew_(rows) {
   try {
     if (typeof sendPush_ !== 'function' || !rows.length) return;
-    var priceText = function (o) {
-      var p = parseInt(snkDigits_(o['Fiyat']) || '0', 10);
-      return p ? p.toLocaleString('tr-TR') + ' TL' : '';
-    };
-    var short = function (o) { return String(o['İlan Başlığı']).slice(0, 45); };
     if (typeof matchRecipients_ === 'function' && typeof sendPushEach_ === 'function') {
       var counts = {};
       var titles = {};
@@ -655,15 +650,14 @@ function snkNotifyNew_(rows) {
         var c = matchRecipients_(o, '');
         Object.keys(c).forEach(function (email) {
           counts[email] = (counts[email] || 0) + c[email];
-          (titles[email] = titles[email] || []).push(short(o));
+          (titles[email] = titles[email] || []).push(pushLine_(o['Danışman Bilgileri'], listingLine_(o, true)));
         });
       });
       Object.keys(counts).forEach(function (email) {
-        var n = counts[email];
         var t = titles[email];
         sendPush_([email], false, {
-          title: 'Müşterine uyan ilan',
-          body: (n > 1 ? n + ' talebine uyan yeni ilan: ' : '') + t.slice(0, 2).join(' · ') + (t.length > 2 ? ' ve ' + (t.length - 2) + ' ilan daha' : ''),
+          title: 'Müşterine Uyan İlan',
+          body: t[0] + (t.length > 1 ? ' ve ' + (t.length - 1) + ' ilan daha' : ''),
           url: '/#/talepler',
           tag: 'match',
         });
@@ -671,13 +665,13 @@ function snkNotifyNew_(rows) {
     }
     var one = rows[0];
     sendPush_(null, true, rows.length === 1 ? {
-      title: 'Yeni ilan (site)',
-      body: [one['İlan Başlığı'], priceText(one), one['Danışman Bilgileri']].filter(Boolean).join(' · '),
+      title: 'Yeni İlan',
+      body: pushLine_(one['Danışman Bilgileri'], listingLine_(one, true)),
       url: '/#/?filtre=yeni',
       tag: 'news-add',
     } : {
-      title: rows.length + ' yeni ilan (site)',
-      body: rows.slice(0, 2).map(short).join(' · ') + (rows.length > 2 ? ' ve ' + (rows.length - 2) + ' ilan daha' : ''),
+      title: 'Yeni İlan',
+      body: 'Siteden ' + rows.length + ' yeni ilan: ' + listingLine_(rows[0], false) + ' ve ' + (rows.length - 1) + ' ilan daha',
       url: '/#/?filtre=yeni',
       tag: 'news-add',
     });
@@ -704,11 +698,10 @@ function snkNotifyDrops_(rows) {
     if (typeof sendPush_ !== 'function' || typeof matchRecipients_ !== 'function') return;
     rows.forEach(function (o) {
       var c = matchRecipients_(o, '');
-      var p = parseInt(snkDigits_(o['Fiyat']) || '0', 10);
       Object.keys(c).forEach(function (email) {
         sendPush_([email], false, {
-          title: 'Fiyat düştü',
-          body: String(o['İlan Başlığı']).slice(0, 60) + (p ? ' · ' + p.toLocaleString('tr-TR') + ' TL' : ''),
+          title: 'Fiyat Düştü',
+          body: pushLine_(o['Danışman Bilgileri'], listingLine_(o, true)),
           url: '/#/talepler',
           tag: 'drop',
         });
