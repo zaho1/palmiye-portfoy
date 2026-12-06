@@ -10,16 +10,13 @@ import { Sparkles, X } from 'lucide-react';
 const NOTE_KEY = 'palmiye_yenilik_2026-12-06';
 const ONBOARD_KEY = 'palmiye_onboarded_v1';
 
-const TITLE = 'Yenilikler: talep düzenleme ve daha sade bildirimler';
+const TITLE = 'Küçük güncelleme';
 const POINTS: string[] = [
-  'Talebi artık düzenleyebilirsin: talep kartında "Düzenle"ye bas, değiştir, kaydet. Silip yeniden açmana gerek yok.',
-  'Talebi yalnızca açan danışman (ve yöneticiler) kapatabilir ya da geri açabilir. Yanlışlıkla kapattığın talebi "Kapanan talepler"den "Yeniden aç" ile geri getirebilirsin.',
-  'Görüşme notunu herkes her talebe yazabilir.',
-  'Kapanan talepler listesinde kendi kapanan taleplerinin hepsini ve ofiste en son kapanan 3 talebi görürsün.',
-  'Talep cinslerine "Bina" eklendi. Cinsi boş bırakıp notta "satılık bina" yazarsan da uygulama anlıyor; artık bina arayan müşteriye daireler uymuyor.',
-  'Fiyatı yanlışlıkla eksik yazarsan (5500 gibi) altında "5.500.000 TL mi demek istediniz?" çıkar, tek dokunuşla düzelir.',
-  'Bildirimler sadeleşti: "Yeni Müşteri Talebi – İlbey Faruk Nergiz: Satılık bina, Merkez, 2 ilan uyuyor" gibi tek satır.',
-  'Siteden gelen ilanlar sitede durduğu sürece "teyit bekliyor" uyarısı vermez.',
+  'Talepler artık düzenlenebiliyor: talep kartında "Düzenle"ye bas.',
+  'Talebi yalnızca açan kişi kapatıp geri açabilir; yanlışlıkla kapanan talep "Kapanan talepler"den geri gelir.',
+  'Talep cinslerine "Bina" eklendi.',
+  'Fiyatı eksik yazarsan (5500 gibi) uygulama "5.500.000 TL mi?" diye sorup tek dokunuşla düzeltiyor.',
+  'Bildirimler sadeleşti: kim, ne, nerede tek satırda.',
 ];
 
 const read = (key: string) => {
