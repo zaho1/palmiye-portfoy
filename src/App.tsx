@@ -465,7 +465,7 @@ export default function App() {
   );
 
   // Talebi düzenle: ekranda hemen değişir, kaydedilemezse eski haline döner
-  const updateRequest = useCallback(
+  const saveRequestEdit = useCallback(
     (old: CustomerRequest, r: NewRequest) => {
       const next: CustomerRequest = {
         ...old,
@@ -582,7 +582,7 @@ export default function App() {
           onRefresh={load}
           onLogout={handleLogout}
           onCreateRequest={createRequest}
-          onUpdateRequest={updateRequest}
+          onUpdateRequest={saveRequestEdit}
           onCloseRequest={finishRequest}
           onReopenRequest={restoreRequest}
           onFollowUp={saveFollowUp}
