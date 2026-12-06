@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { REGIONS, formatPrice, parseSize, type NewRequest } from '../../lib/sheets';
 import { matchesFor } from '../../lib/match';
 import { parseQuickRequest, quickSummary } from '../../lib/quickRequest';
-import type { Property } from '../../types';
+import type { CustomerRequest, Property } from '../../types';
 import { haptic, requestDraftStore } from '../../lib/personal';
 import { Chip, MField, Segmented, btnBig } from './controls';
 import { ChevronLeftIcon } from './icons';
@@ -11,6 +11,7 @@ interface Props {
   properties: Property[];
   defaultAgentName: string;
   ready: boolean;
+  editing?: CustomerRequest; // doluysa "Talebi düzenle" ekranı
   onCreate: (r: NewRequest) => void;
   onDone: () => void;
 }
@@ -23,8 +24,18 @@ const digits = (s: string) => s.replace(/[^0-9]/g, '');
 const grouped = (s: string) => (s ? Number(s).toLocaleString('tr-TR') : '');
 
 // Müşteri talebi: tek ekran, büyük alanlar, sayı alanlarında sayısal klavye
-export default function MobileNewRequest({ properties, defaultAgentName, ready, onCreate, onDone }: Props) {
-  const makeForm = (): NewRequest => ({
+export default function MobileNewRequest({ properties, defaultAgentName, ready, editing, onCreate, onDone }: Props) {
+  const makeForm = (): NewRequest => editing ? {
+    customer: editing.customer ?? '',
+    agentName: editing.agentName,
+    deal: editing.deal || 'Satılık',
+    kind: editing.kind,
+    region: editing.region,
+    rooms: editing.rooms,
+    maxPrice: editing.maxPrice ? String(editing.maxPrice) : '',
+    minSize: editing.minSize ? String(editing.minSize) : '',
+    note: editing.note,
+  } : ({
     customer: '',
     agentName: defaultAgentName,
     deal: 'Satılık',
@@ -37,6 +48,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
   });
   // Yarım kalan talep telefonda saklanır
   const [restored] = useState(() => {
+    if (editing) return null;
     const d = requestDraftStore.get();
     return d && Date.now() - d.savedAt < 48 * 3_600_000 ? d : null;
   });
@@ -44,12 +56,13 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
   const [showRestored, setShowRestored] = useState(true);
   const dirty = !!(form.customer || form.kind || form.region || form.rooms || form.maxPrice || form.minSize || form.note.trim());
   useEffect(() => {
+    if (editing) return;
     const t = window.setTimeout(() => {
       if (dirty) requestDraftStore.set({ savedAt: Date.now(), form: { ...form } });
       else requestDraftStore.clear();
     }, 500);
     return () => window.clearTimeout(t);
-  }, [dirty, form]);
+  }, [dirty, form, editing]);
   const [editAgent, setEditAgent] = useState(false);
   const [error, setError] = useState('');
   const patch = (change: Partial<NewRequest>) => {
@@ -124,7 +137,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
       setError('En az bir ölçüt seçin: cins, bölge, bütçe gibi.');
       return;
     }
-    requestDraftStore.clear();
+    if (!editing) requestDraftStore.clear();
     haptic(20);
     onCreate({ ...form, rooms: isLand ? '' : form.rooms });
     onDone();
@@ -136,7 +149,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
         <a href="#/talepler" aria-label="Geri" className="w-11 h-11 rounded-full flex items-center justify-center active:bg-surface">
           <ChevronLeftIcon className="w-6 h-6" />
         </a>
-        <h1 className="text-lg font-semibold">Yeni talep</h1>
+        <h1 className="text-lg font-semibold">{editing ? 'Talebi düzenle' : 'Yeni talep'}</h1>
       </header>
 
       <div className="px-4 pt-5 space-y-6">
@@ -236,7 +249,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
           <p className="text-[13px] text-faint mt-1.5">Müşterinin telefon numarasını yazmayın; görüşme notlarını talep kartından eklersiniz.</p>
         </MField>
 
-        <div>
+        {!editing && <div>
           {editAgent ? (
             <MField label="Talebi alan danışman" htmlFor="mr-agent">
               <input id="mr-agent" value={form.agentName} onChange={(e) => patch({ agentName: e.target.value })} className="field-lg" />
@@ -247,7 +260,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
               <button type="button" onClick={() => setEditAgent(true)} className="min-h-11 px-2 underline underline-offset-2">değiştir</button>
             </p>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="m-bar">
@@ -256,7 +269,7 @@ export default function MobileNewRequest({ properties, defaultAgentName, ready, 
         ) : (
           <p className="text-[14px] text-muted mb-2 num">Şu an <b className="text-ink">{preview}</b> ilan uyuyor</p>
         )}
-        <button type="submit" disabled={!ready} className={`${btnBig} w-full`}>Talebi kaydet</button>
+        <button type="submit" disabled={!ready} className={`${btnBig} w-full`}>{editing ? 'Değişiklikleri kaydet' : 'Talebi kaydet'}</button>
         {!ready && <p className="text-[13px] text-warning mt-2">Talepler şu an kaydedilemiyor. İnternet bağlantınızı kontrol edip yenileyin.</p>}
       </div>
     </form>

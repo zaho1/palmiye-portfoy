@@ -89,7 +89,8 @@ export function formatDateTime(d: Date | null): string {
 export const isIncomplete = (p: Property) => !p.adaParsel?.trim() || !p.images?.length || !String(p.size ?? '').trim();
 export const isRecent = (p: Property) => (daysSince(p.createdAt) ?? 999) <= 7;
 
-export const isStale = (p: Property, days = STALE_DAYS) => p.status === 'Aktif' && (daysSince(p.updatedAt) ?? 0) >= days;
+// Siteden gelen ilanlar sitede durduğu sürece güncel sayılır (siteden kalkınca senkron pasife alır)
+export const isStale = (p: Property, days = STALE_DAYS) => p.status === 'Aktif' && !p.siteUrl && (daysSince(p.updatedAt) ?? 0) >= days;
 
 /* ---------- Okuma ---------- */
 
@@ -517,6 +518,22 @@ export const addRequest = (r: NewRequest) =>
     request: {
       'Müşteri': r.customer ?? '',
       'Danışman': r.agentName,
+      'Tür': r.deal,
+      'Cins': r.kind,
+      'Bölge': r.region,
+      'Oda Sayısı': r.rooms,
+      'En Çok Fiyat': r.maxPrice,
+      'En Az m²': r.minSize,
+      'Not': r.note,
+    },
+  });
+// Talebi düzenle (danışmanı değişmez): talebin danışmanı veya yönetici
+export const editRequest = (id: string, r: NewRequest) =>
+  post({
+    action: 'editRequest',
+    id,
+    request: {
+      'Müşteri': r.customer ?? '',
       'Tür': r.deal,
       'Cins': r.kind,
       'Bölge': r.region,

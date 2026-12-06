@@ -17,6 +17,7 @@ import {
   phoneDigits,
   recordSale,
   reopenRequest,
+  editRequest,
   setApiToken,
   setApiUser,
   setAuthFailureHandler,
@@ -147,7 +148,7 @@ export default function App() {
     () =>
       isMobile
         ? rawRoute
-        : rawRoute.name === 'newRequest'
+        : rawRoute.name === 'newRequest' || rawRoute.name === 'editRequest'
           ? { name: 'requests' }
           : rawRoute.name === 'me'
             ? { name: 'settings' }
@@ -463,6 +464,26 @@ export default function App() {
     [logLocal, write],
   );
 
+  // Talebi düzenle: ekranda hemen değişir, kaydedilemezse eski haline döner
+  const updateRequest = useCallback(
+    (old: CustomerRequest, r: NewRequest) => {
+      const next: CustomerRequest = {
+        ...old,
+        customer: r.customer ?? '',
+        deal: r.deal,
+        kind: r.kind,
+        region: r.region,
+        rooms: r.rooms,
+        maxPrice: parseInt(r.maxPrice.replace(/[^0-9]/g, '') || '0', 10),
+        minSize: parseInt(r.minSize.replace(/[^0-9]/g, '') || '0', 10),
+        note: r.note,
+      };
+      setRequests((prev) => prev.map((x) => (x.id === old.id ? next : x)));
+      write(() => editRequest(old.id, r), () => setRequests((prev) => prev.map((x) => (x.id === old.id ? old : x))), 'Talep');
+    },
+    [write],
+  );
+
   // Yönetici: ofiste son hareketler akışını sıfırlar (Sheet'teki kayıt silinmez)
   const clearFeed = useCallback(async () => {
     try {
@@ -561,6 +582,7 @@ export default function App() {
           onRefresh={load}
           onLogout={handleLogout}
           onCreateRequest={createRequest}
+          onUpdateRequest={updateRequest}
           onCloseRequest={finishRequest}
           onReopenRequest={restoreRequest}
           onFollowUp={saveFollowUp}

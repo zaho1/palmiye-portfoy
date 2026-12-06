@@ -7,6 +7,7 @@ export type Route =
   | { name: 'favorites' }
   | { name: 'new' }
   | { name: 'newRequest' }
+  | { name: 'editRequest'; id: string }
   | { name: 'requests' }
   | { name: 'map' }
   | { name: 'me' }
@@ -33,6 +34,7 @@ export function parseHash(hash: string): Route {
   if (h.startsWith('duzenle/')) return { name: 'edit', id: decodeURIComponent(h.slice(8)) };
   if (h === 'yeni') return { name: 'new' };
   if (h === 'talep/yeni') return { name: 'newRequest' };
+  if (h.startsWith('talep/duzenle/')) return { name: 'editRequest', id: decodeURIComponent(h.slice(14)) };
   if (h === 'benim') return { name: 'mine' };
   if (h === 'favoriler') return { name: 'favorites' };
   if (h === 'talepler') return { name: 'requests' };

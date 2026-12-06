@@ -1,3 +1,4 @@
+import PriceFix from './PriceFix';
 import { useMemo, useState, type ReactNode } from 'react';
 import { TriangleAlert, Upload, X } from 'lucide-react';
 import type { OwnerInfo, Property } from '../types';
@@ -170,6 +171,7 @@ export default function AddListing({ properties, defaultAgentName, onSaved }: Pr
           </Field>
           <Field label={form.deal === 'Kiralık' ? 'Aylık kira (TL)' : 'Fiyat (TL)'} htmlFor="price" note={form.price ? formatPrice(form.price) : undefined}>
             <input id="price" required inputMode="numeric" placeholder="2.500.000" value={form.price} onChange={set('price')} className="field num" />
+            <PriceFix value={form.price} kiralik={form.deal === 'Kiralık'} onFix={(v) => setForm((f) => ({ ...f, price: v }))} className="mt-1" />
           </Field>
           <Field label="Metrekare" htmlFor="size">
             <input id="size" inputMode="numeric" placeholder="120" value={form.size} onChange={set('size')} className="field num" />
