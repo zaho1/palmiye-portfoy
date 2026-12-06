@@ -1,3 +1,4 @@
+import PriceFix from './PriceFix';
 import { canManageListing } from '../lib/admin';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, Calculator, Check, Pencil, ChevronLeft, ChevronRight, ExternalLink, FileText, Lock, MapPin, MessageCircle, Phone, RotateCcw, Search, Share2, Trash2 } from 'lucide-react';
@@ -601,6 +602,7 @@ export default function ListingDetail({ property: p, properties, presentMode, re
         >
           <label htmlFor="newprice" className="block text-sm font-medium text-ink mb-2">Yeni fiyat (TL)</label>
           <input id="newprice" inputMode="numeric" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className="field num" />
+          <PriceFix value={newPrice} kiralik={/kiral/i.test(p.category)} onFix={setNewPrice} className="mt-1" />
           <p className="mt-2">Şimdiki: {formatPrice(p.price)}. Eski fiyat saklanır. Fiyat düşerse listede “Fiyat düştü” görünür ve talebi uyan müşterilerin danışmanlarına bildirim gider.</p>
         </Dialog>
       )}

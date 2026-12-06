@@ -1037,6 +1037,7 @@ function morningDigest() {
   var limit = new Date().getTime() - STALE_DAYS * 86400000;
   readRows_(listingSheet_()).forEach(function (p) {
     if (String(p['Durum'] || 'Aktif') !== 'Aktif') return;
+    if (String(p['Site Linki'] || '').trim()) return; // siteden gelen ilan sitede durdukça güncel sayılır
     var m = String(p['Son Güncelleme'] || p['Eklenme Tarihi'] || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m || new Date(+m[1], +m[2] - 1, +m[3]).getTime() > limit) return;
     var a = advisorByName_(p['Danışman Bilgileri']);
@@ -1436,7 +1437,12 @@ function doPost(e) {
           return json_({ success: false, message: 'Aynı başlıkta başka bir ilan var. Başlığı biraz değiştirin.' });
         }
       }
-      if (!Object.keys(edit).length) return json_({ success: false, message: 'Değişiklik yok' });
+      // Yalnızca gerçekten değişen alanlar yazılır ve Hareketler'e geçer
+      map = headerMap_(sh, Object.keys(edit));
+      Object.keys(edit).forEach(function (k) {
+        if (String(sh.getRange(row, map[k]).getDisplayValue()).trim() === String(edit[k]).trim()) delete edit[k];
+      });
+      if (!Object.keys(edit).length) return json_({ success: true });
       edit['Son Güncelleme'] = now_();
       map = headerMap_(sh, Object.keys(edit));
       setCells_(sh, row, map, edit);
@@ -1552,6 +1558,32 @@ function doPost(e) {
       if (!cr.ok) return json_({ success: false, message: cr.message });
       closeRequestById_(data.id, who, '');
       return json_({ success: true });
+    }
+
+    // Talebi düzenle: talebin danışmanı veya yönetici (danışmanı, tarih ve takip alanları değişmez)
+    if (data.action === 'editRequest') {
+      var er = canManageRequest_(g, data.id);
+      if (!er.ok) return json_({ success: false, message: er.message });
+      var EDITABLE = ['Müşteri', 'Tür', 'Cins', 'Bölge', 'Oda Sayısı', 'En Çok Fiyat', 'En Az m²', 'Not'];
+      var upd = {};
+      EDITABLE.forEach(function (k) { if (data.request && data.request[k] !== undefined) upd[k] = String(data.request[k] || ''); });
+      if (!String(upd['Cins'] || '').trim()) upd['Cins'] = kindFromText_(upd['Not']);
+      sh = sheet_('Talepler', ['Talep No', 'Tarih', 'Durum']);
+      map = headerMap_(sh, ['Talep No'].concat(EDITABLE));
+      var eids = sh.getRange(1, map['Talep No'], sh.getLastRow(), 1).getValues();
+      for (var e = 1; e < eids.length; e++) {
+        if (String(eids[e][0]) === String(data.id)) {
+          var changed = EDITABLE.filter(function (k) { return upd[k] !== undefined && String(sh.getRange(e + 1, map[k]).getDisplayValue()) !== upd[k]; });
+          if (changed.length) {
+            var only = {};
+            changed.forEach(function (k) { only[k] = upd[k]; });
+            setCells_(sh, e + 1, map, only);
+            log_(who, 'Müşteri talebi düzenlendi', '', data.id + ': ' + changed.join(', '));
+          }
+          return json_({ success: true });
+        }
+      }
+      return json_({ success: false, message: 'Talep bulunamadı.' });
     }
 
     // Kapanan talebi geri açma: talebin danışmanı veya yönetici

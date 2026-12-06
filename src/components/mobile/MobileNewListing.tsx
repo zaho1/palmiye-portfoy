@@ -1,3 +1,4 @@
+import PriceFix from '../PriceFix';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TriangleAlert, X } from 'lucide-react';
 import type { OwnerInfo, Property } from '../../types';
@@ -406,6 +407,7 @@ export default function MobileNewListing({ properties, defaultAgentName, onSaved
               </MField>
             </div>
             {form.price && <p className="-mt-4 text-[13px] text-faint num">{formatPrice(form.price)}</p>}
+            <PriceFix value={form.price} kiralik={form.deal === 'Kiralık'} onFix={(v) => patch({ price: v })} className="-mt-3" />
 
             <MField label="İlan başlığı" htmlFor="ml-title" note={`${form.title.length} / 80`}>
               <input id="ml-title" maxLength={80} autoComplete="off" placeholder="Altınova Kaytazdere sıfır 2+1 daire" value={form.title} onChange={(e) => patch({ title: e.target.value })} className="field-lg" />

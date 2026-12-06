@@ -47,6 +47,7 @@ export interface MobileAppProps {
   onRefresh: () => void;
   onLogout: () => void;
   onCreateRequest: (r: NewRequest) => void;
+  onUpdateRequest: (old: CustomerRequest, r: NewRequest) => void;
   onCloseRequest: (r: CustomerRequest) => void;
   onReopenRequest: (r: CustomerRequest) => void;
   onFollowUp: (r: CustomerRequest, f: RequestFollowUp) => void;
@@ -155,10 +156,10 @@ export default function MobileApp(p: MobileAppProps) {
   const active: NavTab =
     route.name === 'today' ? 'today'
     : route.name === 'list' || route.name === 'detail' || route.name === 'map' || route.name === 'comps' || route.name === 'report' || route.name === 'edit' ? 'list'
-    : route.name === 'requests' || route.name === 'newRequest' ? 'requests'
+    : route.name === 'requests' || route.name === 'newRequest' || route.name === 'editRequest' ? 'requests'
     : route.name === 'me' || route.name === 'mine' || route.name === 'favorites' || route.name === 'settings' || route.name === 'team' || route.name === 'agent' ? 'me'
     : null;
-  const hideNav = route.name === 'new' || route.name === 'newRequest' || route.name === 'brochure' || route.name === 'report';
+  const hideNav = route.name === 'new' || route.name === 'newRequest' || route.name === 'editRequest' || route.name === 'brochure' || route.name === 'report';
 
   const objectId = route.name === 'detail' || route.name === 'brochure' || route.name === 'comps' || route.name === 'report' || route.name === 'edit' ? route.id : null;
   const selected = objectId ? p.properties.find((x) => x.id === objectId) : undefined;
@@ -240,6 +241,25 @@ export default function MobileApp(p: MobileAppProps) {
           }}
         />
       )}
+
+      {route.name === 'editRequest' && (() => {
+        const old = p.requests.find((r) => r.id === route.id);
+        if (!old) return <p className="px-4 pt-6 text-muted">Talep bulunamadı. <a href="#/talepler" className="underline">Taleplere dön</a></p>;
+        return (
+          <MobileNewRequest
+            key={old.id}
+            properties={p.properties}
+            defaultAgentName={old.agentName}
+            ready={p.v2Ready}
+            editing={old}
+            onCreate={(r) => p.onUpdateRequest(old, r)}
+            onDone={() => {
+              p.notify('Talep güncellendi.');
+              window.location.hash = '#/talepler';
+            }}
+          />
+        );
+      })()}
 
       {route.name === 'new' && <MobileNewListing properties={p.properties} defaultAgentName={p.userName} onSaved={p.onListingSaved} />}
 

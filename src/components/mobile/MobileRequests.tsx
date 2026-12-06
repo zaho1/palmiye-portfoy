@@ -120,6 +120,9 @@ export default function MobileRequests({ requests, properties, userName, current
 
               <div className="mt-3 pt-1 border-t border-rule -mb-2 flex items-center gap-4">
                 <button onClick={() => setFollowing(r)} className="min-h-11 text-[15px] font-medium">Görüşme yaz</button>
+                {canEdit(r) && !r.id.startsWith('yeni-') && (
+                  <a href={`#/talep/duzenle/${encodeURIComponent(r.id)}`} className="min-h-11 flex items-center text-[15px] font-medium">Düzenle</a>
+                )}
                 {canEdit(r) && (
                   <button onClick={() => setClosing(r)} className="min-h-11 text-[15px] text-muted underline underline-offset-2">Talebi kapat</button>
                 )}

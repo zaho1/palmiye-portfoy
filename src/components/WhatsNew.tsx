@@ -7,17 +7,19 @@ import { Sparkles, X } from 'lucide-react';
  * Uygulamayı ilk kez açan (tanıtımı henüz görmemiş) kişiye gösterilmez; ona tanıtım yeter.
  */
 
-const NOTE_KEY = 'palmiye_yenilik_2026-12-02c';
+const NOTE_KEY = 'palmiye_yenilik_2026-12-06';
 const ONBOARD_KEY = 'palmiye_onboarded_v1';
 
-const TITLE = 'Yenilikler: yabancı dilde gönderim, döviz ve çevre bilgisi';
+const TITLE = 'Yenilikler: talep düzenleme ve daha sade bildirimler';
 const POINTS: string[] = [
-  'Müşteriye gönder\'de dil seçimi: Türkçe, English, العربية. Yabancı dildeki metin ilanın bilgilerinden hazırlanıyor, fotoğraflar yine birlikte gidiyor. Son seçtiğin dil hatırlanıyor.',
-  'Yabancı dildeki metinde fiyatın yanında güncel TCMB kuruyla yaklaşık dolar ve euro karşılığı yazıyor; telefonun +90\'lı, WhatsApp linkiyle gidiyor.',
-  'İlan sayfasında fiyatın altında güncel kurla dolar ve euro karşılığı görünüyor. Kur her gün TCMB\'den otomatik alınıyor.',
-  'Yakın çevre: konumu işaretli ilanlarda denize, okula, markete, eczaneye ve hastaneye kuş uçuşu mesafe kendiliğinden hesaplanıyor. İlan sayfasında ve müşteriye giden metinde (3 dilde) görünüyor. Konumu olmayan ilanda "Konum"dan işaretlemen yeterli.',
-  'İlan sayfasında "Gösterim planla": tarih ve saati seç, Google Takvim\'e ya da telefon takvimine ekle; 1 saat önce hatırlatıyor.',
-  'Mal sahibi yetki belgesinin bitmesine 15 gün kala sabah bildiriminde hatırlatma geliyor; ilan sayfasında kaç gün kaldığı görünüyor.',
+  'Talebi artık düzenleyebilirsin: talep kartında "Düzenle"ye bas, değiştir, kaydet. Silip yeniden açmana gerek yok.',
+  'Talebi yalnızca açan danışman (ve yöneticiler) kapatabilir ya da geri açabilir. Yanlışlıkla kapattığın talebi "Kapanan talepler"den "Yeniden aç" ile geri getirebilirsin.',
+  'Görüşme notunu herkes her talebe yazabilir.',
+  'Kapanan talepler listesinde kendi kapanan taleplerinin hepsini ve ofiste en son kapanan 3 talebi görürsün.',
+  'Talep cinslerine "Bina" eklendi. Cinsi boş bırakıp notta "satılık bina" yazarsan da uygulama anlıyor; artık bina arayan müşteriye daireler uymuyor.',
+  'Fiyatı yanlışlıkla eksik yazarsan (5500 gibi) altında "5.500.000 TL mi demek istediniz?" çıkar, tek dokunuşla düzelir.',
+  'Bildirimler sadeleşti: "Yeni Müşteri Talebi – İlbey Faruk Nergiz: Satılık bina, Merkez, 2 ilan uyuyor" gibi tek satır.',
+  'Siteden gelen ilanlar sitede durduğu sürece "teyit bekliyor" uyarısı vermez.',
 ];
 
 const read = (key: string) => {
@@ -55,7 +57,7 @@ export default function WhatsNew() {
     <div className="fixed inset-0 z-[100] bg-black/60 flex items-end sm:items-center justify-center no-print" role="dialog" aria-modal="true" aria-label="Yenilikler">
       <div className="w-full sm:max-w-[520px] bg-ground sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between px-5 pt-4">
-          <p className="text-[13px] text-faint">Yeni sürüm · 2 Aralık</p>
+          <p className="text-[13px] text-faint">Yeni sürüm · 6 Aralık</p>
           <button onClick={close} aria-label="Kapat" className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-ink">
             <X className="w-5 h-5" />
           </button>
